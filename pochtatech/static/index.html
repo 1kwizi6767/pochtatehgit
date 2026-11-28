@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Почта России — АРМ ОПС</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+    <!-- Верхняя синяя шапка -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="tab-home active" onclick="navigate('front')">
+                <span>🏠</span> Главное меню
+            </button>
+            <button class="btn-next-client" onclick="alert('Вызван следующий клиент')">
+                + Следующий клиент
+            </button>
+        </div>
+        <div class="topbar-right">
+            <div class="logo-block">
+                <span class="logo-text">ПОЧТА<br>РОССИИ</span>
+                <span class="logo-icon">🦅</span>
+            </div>
+            <div class="cart-pill">
+                Корзина: <strong>0,00 ₽</strong> <span>💳</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Навигация вкладок -->
+    <nav class="subnav" id="subnav">
+        <button class="subnav-item active" data-tab="front" onclick="navigate('front')">Фронт-зона</button>
+        <button class="subnav-item" data-tab="back" onclick="navigate('back')">Бэк-зона</button>
+        <button class="subnav-item" data-tab="reports" onclick="alert('Раздел Отчёты в разработке')">Отчёты</button>
+        <button class="subnav-item" data-tab="service" onclick="alert('Служебные операции в разработке')">Служебные операции</button>
+    </nav>
+
+    <!-- ================= ЭКРАН 1: ФРОНТ-ЗОНА ================= -->
+    <main class="workspace" id="screen-front">
+        <div class="front-layout">
+            <div class="front-main">
+                <div class="search-row">
+                    <input type="text" id="front-search" placeholder="Поиск операции или услуги" oninput="filterCards('screen-front', this.value)" />
+                    <span class="barcode-icon">|||||||</span>
+                    <button class="btn-primary">Найти 🔍</button>
+                </div>
+
+                <div class="cards-grid">
+                    <!-- Колонка 1 -->
+                    <div class="grid-col">
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Приём</h3><span class="badge">1</span></div>
+                            <div class="menu-item">
+                                <div class="item-title">Упрощённый приём <span>›</span></div>
+                                <div class="item-desc">Приём отправлений, в том числе предоплаченных, посылок Лёгкий возврат, ЕКОМ Маркетплейс и пр.</div>
+                            </div>
+                            <div class="menu-item">
+                                <div class="item-title">Приём РПО <span>›</span></div>
+                                <div class="item-desc">Обычная служба отправлений и множественный приём</div>
+                            </div>
+                            <div class="menu-item"><div class="item-title">Партионный приём <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Дополнительные почтовые услуги <span>›</span></div></div>
+                        </section>
+
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Вручение</h3><span class="badge">2</span></div>
+                            <div class="menu-item">
+                                <div class="item-title">Вручение РПО <span>›</span></div>
+                                <div class="item-desc">Вручение отправлений, в т. ч. ЕКОМ Маркетплейс, ГПОД/ГСП, почтоматы, платёжные поручения и наложенные платежи</div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- Колонка 2 -->
+                    <div class="grid-col">
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Товары</h3><span class="badge">5</span></div>
+                            <div class="menu-item"><div class="item-title">Продажа ТМЦ <span>›</span></div></div>
+                        </section>
+
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Коммерческие услуги</h3><span class="badge">6</span></div>
+                            <div class="menu-item"><div class="item-title">Национальные лотереи <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Страховки · Авто <span>›</span></div></div>
+                            <div class="menu-item">
+                                <div class="item-title">Авиа, ж/д и автобусные билеты <span>›</span></div>
+                                <div class="item-desc">Билет-ОнЛайн</div>
+                            </div>
+                            <div class="menu-item"><div class="item-title">Пополнение транспортных карт СПб и ЛО <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Пополнение транспортных карт ЕКСП <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Пополнение транспортных карт ЕКАРТ <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Пополнение транспортных карт АСОП ПП <span>›</span></div></div>
+                        </section>
+                    </div>
+
+                    <!-- Колонка 3 -->
+                    <div class="grid-col">
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Платежи и выплаты</h3><span class="badge">7</span></div>
+                            <div class="menu-item"><div class="item-title">Пенсии и пособия <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Выплата субсидий «АК БАРС» <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Коммунальные платежи Postpay <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Система «Город» <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Система «Город» Алтайский край <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Коммунальные и другие платежи АСП ОПС <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Платежи ЧелИнвестБанк <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Платежи КузнецкБизнесБанк <span>›</span></div></div>
+                        </section>
+
+                        <section class="menu-card">
+                            <div class="card-header"><h3>Переводы</h3><span class="badge">8</span></div>
+                            <div class="menu-item"><div class="item-title">Переводы Форсаж, Юнистрим <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Приём почтового перевода <span>›</span></div></div>
+                            <div class="menu-item"><div class="item-title">Партионный приём почтовых переводов <span>›</span></div></div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Правая колонка: Задачи -->
+            <aside class="tasks-sidebar">
+                <div class="tasks-header">
+                    <span>Задачи 🔔</span>
+                    <span class="badge">1</span>
+                </div>
+                <div class="task-dark-card">
+                    <h4>Откройте операционный день</h4>
+                    <button class="btn-white" onclick="alert('Операционный день открыт')">Перейти</button>
+                </div>
+                <a href="#" class="link-blue" onclick="return false;">Смотреть все задачи</a>
+                <div class="muted-note">Рабочая область задач</div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ================= ЭКРАН 2: БЭК-ЗОНА ================= -->
+    <main class="workspace hidden" id="screen-back">
+        <div class="search-row">
+            <input type="text" placeholder="Поиск операции или документа" oninput="filterCards('screen-back', this.value)" />
+            <span class="barcode-icon">|||||||</span>
+            <button class="btn-primary">Найти 🔍</button>
+        </div>
+
+        <div class="cards-grid">
+            <!-- Колонка 1 -->
+            <div class="grid-col">
+                <section class="menu-card">
+                    <div class="card-header"><h3>Входящая почта</h3><span class="badge">1</span></div>
+                    <div class="menu-item">
+                        <div class="item-title">Приём входящей почты <span>›</span></div>
+                        <div class="item-desc">Фиксация прибытия, обработка отправлений</div>
+                    </div>
+                    <div class="menu-item"><div class="item-title">Регистрация отправлений ДМ <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Знаки онлайн-оплаты <span>›</span></div></div>
+                    <div class="menu-item">
+                        <div class="item-title">Поиск и печать документов <span>›</span></div>
+                        <div class="item-desc">Акты, извещения</div>
+                    </div>
+                </section>
+
+                <section class="menu-card">
+                    <div class="card-header"><h3>Закладка и изъятие</h3><span class="badge">5</span></div>
+                    <div class="menu-item"><div class="item-title">Почтоматы <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Абонементные ячейки <span>›</span></div></div>
+                </section>
+            </div>
+
+            <!-- Колонка 2 -->
+            <div class="grid-col">
+                <section class="menu-card">
+                    <div class="card-header"><h3>Исходящая почта</h3><span class="badge">2</span></div>
+                    <div class="menu-item clickable" onclick="navigate('containers')">
+                        <div class="item-title">Создание ёмкостей <span>›</span></div>
+                        <div class="item-desc">Вложение ёмкостей, отправлений и других ёмкостей</div>
+                    </div>
+                    <div class="menu-item clickable" onclick="navigate('invoices')">
+                        <div class="item-title">Создание накладных для отправки <span>›</span></div>
+                        <div class="item-desc">Накладные ф.23, ф.23-а</div>
+                    </div>
+                    <div class="menu-item">
+                        <div class="item-title">Передача почты водителю <span>›</span></div>
+                        <div class="item-desc">Передача накладных для отправки машины</div>
+                    </div>
+                    <div class="menu-item">
+                        <div class="item-title">Корректировка документов <span>›</span></div>
+                        <div class="item-desc">Расформирование и переформирование ёмкостей</div>
+                    </div>
+                    <div class="menu-item">
+                        <div class="item-title">Поиск и печать документов <span>›</span></div>
+                        <div class="item-desc">Накладные, ярлыки</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Колонка 3 -->
+            <div class="grid-col">
+                <section class="menu-card">
+                    <div class="card-header"><h3>Доставка почты</h3><span class="badge">3</span></div>
+                    <div class="menu-item"><div class="item-title">Задание почтальона <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Задание Бокс-сервис <span>›</span></div></div>
+                </section>
+
+                <section class="menu-card">
+                    <div class="card-header"><h3>Хранение РПО</h3><span class="badge">4</span></div>
+                    <div class="menu-item"><div class="item-title">Журнал РПО <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Места адресного хранения <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Отправления к возврату и досылу <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Сканирование и загрузка электронных уведомлений <span>›</span></div></div>
+                    <div class="menu-item"><div class="item-title">Регистрация заказных уведомлений <span>›</span></div></div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= ЭКРАН 3: СОЗДАНИЕ ЁМКОСТИ ================= -->
+    <main class="workspace hidden" id="screen-containers">
+        <div class="breadcrumbs">
+            <a href="#" onclick="navigate('back'); return false;">Главная</a> / <span>Создание ёмкости</span>
+        </div>
+
+        <div class="containers-layout">
+            <!-- Левая панель: Ёмкости -->
+            <section class="panel">
+                <h2 class="panel-title">Ёмкости</h2>
+                <div class="inline-input">
+                    <input type="text" id="container-barcode-input" placeholder="Отсканируйте ШПИ" />
+                    <button class="btn-soft" onclick="addBarcodeToActiveContainer()">Добавить</button>
+                </div>
+
+                <div id="containers-list" class="containers-list"></div>
+
+                <div class="panel-footer-stack">
+                    <button class="btn-soft full" onclick="createNewContainer()">+ Добавить ещё ёмкость</button>
+                    <button class="btn-primary full" onclick="finalizeContainers()">Сформировать ёмкости</button>
+                </div>
+            </section>
+
+            <!-- Центральная панель: Вложения -->
+            <section class="panel">
+                <div class="card-header">
+                    <h2 class="panel-title">Вложения в ёмкости</h2>
+                    <span class="badge" id="container-items-count">0</span>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:32px;"></th>
+                            <th>ШПИ вложения</th>
+                            <th>Вид</th>
+                            <th class="right">Масса, г</th>
+                        </tr>
+                    </thead>
+                    <tbody id="container-items-tbody"></tbody>
+                </table>
+                <div class="panel-footer-right">
+                    <button class="btn-soft" onclick="removeSelectedContainerItems()">Исключить вложения</button>
+                </div>
+            </section>
+
+            <!-- Правая панель: Настройки ёмкости -->
+            <section class="panel">
+                <div class="card-header">
+                    <h2 class="panel-title" id="prop-container-name">№ 1 Мешок</h2>
+                    <span class="status-pill" id="prop-container-status">Новая</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Вид вложения</label>
+                    <select id="prop-content-type" onchange="saveContainerProps()">
+                        <option>С рег. отправлениями</option>
+                        <option>С простыми отправлениями</option>
+                        <option>С международными отправлениями</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Наименование направления</label>
+                    <select id="prop-direction" onchange="saveContainerProps()">
+                        <option>108978 ЛЦ ВНУКОВО-2 УАОСПП</option>
+                        <option>200980, АСЦ цех логистики</option>
+                        <option>630960 МСЦ Новосибирск</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Вид ёмкости</label>
+                    <select id="prop-container-type" onchange="saveContainerProps()">
+                        <option>Мешок</option>
+                        <option>Контейнер</option>
+                        <option>Ящик</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Модель тары</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="tare_model" value="Стандартный" onchange="saveContainerProps()"> Стандартный</label>
+                        <label><input type="radio" name="tare_model" value="Авиа" onchange="saveContainerProps()"> Авиа</label>
+                        <label><input type="radio" name="tare_model" value="Брезентовый" onchange="saveContainerProps()"> Брезентовый</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Пломба №</label>
+                    <input type="text" id="prop-seal-number" placeholder="Введите номер" onchange="saveContainerProps()" />
+                    <small class="hint">Для свинцовой пломбы не заполняется</small>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ================= ЭКРАН 4: СОЗДАНИЕ НАКЛАДНЫХ ================= -->
+    <main class="workspace hidden" id="screen-invoices">
+        <div class="breadcrumbs">
+            <a href="#" onclick="navigate('back'); return false;">Главная</a> / <span>Исходящая почта</span>
+        </div>
+        <h1 class="page-heading">Создание накладных для отправки</h1>
+
+        <div class="invoice-layout">
+            <div class="invoice-main">
+                <section class="panel" style="margin-bottom: 16px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Индекс и наименование</label>
+                        <select id="invoice-destination">
+                            <option>200980, АСЦ цех логистики</option>
+                            <option>108978 ЛЦ ВНУКОВО-2 УАОСПП</option>
+                            <option>630960 МСЦ Новосибирск</option>
+                        </select>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="inline-input" style="margin-bottom: 16px;">
+                        <input type="text" id="invoice-barcode-input" placeholder="Отсканируйте ШПИ или введите вручную" />
+                        <button class="btn-soft" onclick="addInvoiceBarcode()">Добавить</button>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ШПИ вложения</th>
+                                <th>Вид</th>
+                                <th class="right">Масса, г</th>
+                                <th style="width:36px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoice-tbody"></tbody>
+                    </table>
+
+                    <div class="selection-bar">
+                        <span>Выбрано элементов: <strong id="selected-invoice-count">0</strong></span>
+                        <div class="selection-actions">
+                            <button class="btn-link" onclick="clearInvoiceSelection()">Отмена</button>
+                            <button class="btn-danger-soft" onclick="removeSelectedInvoiceItems()">Исключить выбранное</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Правая карточка: Итоги -->
+            <aside class="panel invoice-summary">
+                <div class="summary-label">Добавлено мест</div>
+                <div class="summary-big" id="invoice-total-places">0</div>
+                <div class="summary-sub" id="invoice-sub-stats">Групп РПО: 0 · Ёмкостей: 0</div>
+                <button class="btn-primary full" onclick="submitInvoice()">Создать накладную</button>
+            </aside>
+        </div>
+    </main>
+
+    <!-- Нижняя синяя полоса -->
+    <footer class="footer">
+        <a href="#" onclick="alert('Служба поддержки Почтатех: 8-800-100-00-00'); return false;">Помощь и поддержка</a>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
