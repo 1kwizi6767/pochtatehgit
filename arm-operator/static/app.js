@@ -584,3 +584,18 @@ function submitInvoice() {
         if (msgInput) msgInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
     });
 })();
+
+window.openNewClientFromChat = function () {
+    const existing = Array.from(document.querySelectorAll("button, a, [role=button]")).find(
+        el => !el.closest("#page-chat") && /Новый клиент/i.test((el.textContent || "").trim())
+    );
+    if (existing) {
+        existing.click();
+        return;
+    }
+    const msgInput = document.getElementById("chatMessageInput");
+    if (msgInput) {
+        msgInput.value = "Оформлен новый клиент.";
+        msgInput.focus();
+    }
+};
