@@ -417,3 +417,147 @@ function submitInvoice() {
         if (btn) setTimeout(() => updateSearch(btn.closest(".search-row")), 15);
     });
 })();
+
+// ЧАТ ОПЕРАТОРОВ
+(function () {
+    const chatsData = [
+        {
+            id: "shift", type: "channel", name: "Координация смены", sub: "Общий канал · Новосибирск",
+            preview: "Анна: Список сверила", unread: 2,
+            messages: [
+                { initials: "АС", author: "Анна Соколова", role: "Начальник ОПС · 664001, Иркутск", time: "08:45", text: "Коллеги, перед закрытием ёмкости сверяем число отправлений с реестром. Если есть расхождение, пишите в этот чат." },
+                { initials: "ИМ", author: "Илья Морозов", role: "Оператор бэк-зоны · ОПС 664007, Иркутск", time: "09:02", text: "Машина на сортировочный центр сегодня в 16:30. Передайте ёмкости к 16:10, чтобы успеть оформить накладные." },
+                { initials: "МП", author: "Мария Петрова", role: "Оператор фронт-зоны · ОПС 664025, Иркутск", time: "09:14", text: "У нас по рейсу две ёмкости. По первой всё сходится, вторую проверяю. До 15:45 передам обе в бэк-зону." },
+                { initials: "АС", author: "Анна Соколова", role: "Начальник ОПС · 664001, Иркутск", time: "09:20", text: "Список сверила. Мария, напиши сюда, когда передашь вторую ёмкость." }
+            ]
+        },
+        {
+            id: "shipments", type: "channel", name: "Отправления", sub: "Рабочий канал · Реестры и мешки",
+            preview: "Илья: Реестр готов", unread: 0,
+            messages: [
+                { initials: "ИМ", author: "Илья Морозов", role: "Оператор бэк-зоны · ОПС 664007, Иркутск", time: "09:10", text: "Реестр готов, накладная ф.23 сформирована и передана на проверку." }
+            ]
+        },
+        {
+            id: "support", type: "channel", name: "Поддержка операторов", sub: "Техподдержка АРМ и оборудования",
+            preview: "Мария: Заявка принята", unread: 1,
+            messages: [
+                { initials: "МП", author: "Мария Петрова", role: "Оператор фронт-зоны · ОПС 664025, Иркутск", time: "08:55", text: "Заявка принята, сканер ШИ на 2-м рабочем месте проверили — работает штатно." }
+            ]
+        },
+        {
+            id: "dm-anna", type: "dm", initials: "АС", name: "Анна Соколова", sub: "Начальник ОПС · 664001",
+            preview: "Начальник ОПС · 664001", unread: 0,
+            messages: [
+                { initials: "АС", author: "Анна Соколова", role: "Начальник ОПС · 664001, Иркутск", time: "09:22", text: "Доброе утро! Как только закроете мешок №2, напишите мне." }
+            ]
+        }
+    ];
+
+    let activeChatId = "shift";
+
+    function renderLists(filter) {
+        const q = (filter || "").toLowerCase();
+        const chBox = document.getElementById("chatChannelsList");
+        const dmBox = document.getElementById("chatDmList");
+        if (!chBox || !dmBox) return;
+        chBox.innerHTML = "";
+        dmBox.innerHTML = "";
+
+        chatsData.forEach(chat => {
+            if (q && !chat.name.toLowerCase().includes(q) && !chat.preview.toLowerCase().includes(q)) return;
+            const item = document.createElement("div");
+            item.className = "chat-list-item" + (chat.id === activeChatId ? " active" : "");
+            const left = chat.type === "channel"
+                ? "<span class="chat-hash">#</span>"
+                : "<span class="chat-avatar">" + chat.initials + "</span>";
+            const badge = chat.unread > 0 ? "<span class="chat-badge">" + chat.unread + "</span>" : "";
+            item.innerHTML = left + "<div class="chat-item-body"><div class="chat-item-name">" + chat.name + "</div><div class="chat-item-preview">" + chat.preview + "</div></div>" + badge;
+            item.onclick = () => {
+                activeChatId = chat.id;
+                chat.unread = 0;
+                renderLists(document.getElementById("chatSearchInput").value);
+                renderActiveChat();
+            };
+            (chat.type === "channel" ? chBox : dmBox).appendChild(item);
+        });
+    }
+
+    function renderActiveChat() {
+        const chat = chatsData.find(c => c.id === activeChatId);
+        if (!chat) return;
+        document.getElementById("chatActiveTitle").textContent = chat.name;
+        document.getElementById("chatActiveSub").textContent = chat.sub;
+        const box = document.getElementById("chatMessagesList");
+        box.innerHTML = chat.messages.map(m =>
+            "<div class="chat-msg">" +
+                "<span class="chat-avatar">" + m.initials + "</span>" +
+                "<div class="chat-msg-content">" +
+                    "<div class="chat-msg-top"><span class="chat-msg-author">" + m.author + "</span><span class="chat-msg-time">" + m.time + "</span></div>" +
+                    "<div class="chat-msg-role">" + m.role + "</div>" +
+                    "<p class="chat-msg-text">" + m.text + "</p>" +
+                "</div>" +
+            "</div>"
+        ).join("");
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function sendMessage() {
+        const input = document.getElementById("chatMessageInput");
+        const text = (input.value || "").trim();
+        if (!text) return;
+        const chat = chatsData.find(c => c.id === activeChatId);
+        const now = new Date();
+        const time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+        chat.messages.push({ initials: "ВЫ", author: "Оператор смены", role: "Текущая сессия · АРМ", time: time, text: text });
+        chat.preview = "Вы: " + text;
+        input.value = "";
+        renderLists(document.getElementById("chatSearchInput").value);
+        renderActiveChat();
+    }
+
+    window.openChatTab = function (btn) {
+        const page = document.getElementById("page-chat");
+        if (!page) return;
+        Array.from(page.parentElement.children).forEach(el => {
+            if (el.id !== "page-chat" && el.tagName !== "HEADER" && el.tagName !== "NAV" && el.tagName !== "FOOTER") {
+                el.dataset.prevDisplay = el.style.display;
+                el.style.display = "none";
+            }
+        });
+        page.style.display = "block";
+        if (btn && btn.parentElement) {
+            btn.parentElement.querySelectorAll(".active").forEach(el => el.classList.remove("active"));
+            btn.classList.add("active");
+        }
+        renderLists("");
+        renderActiveChat();
+    };
+
+    document.addEventListener("click", e => {
+        const navBtn = e.target.closest("nav button, nav a, .subnav button, .subnav a, .tab-home");
+        if (navBtn && navBtn.id !== "nav-chat-btn") {
+            const page = document.getElementById("page-chat");
+            const chatBtn = document.getElementById("nav-chat-btn");
+            if (page && page.style.display !== "none") {
+                page.style.display = "none";
+                Array.from(page.parentElement.children).forEach(el => {
+                    if (el.dataset.prevDisplay !== undefined) {
+                        el.style.display = el.dataset.prevDisplay;
+                        delete el.dataset.prevDisplay;
+                    }
+                });
+            }
+            if (chatBtn) chatBtn.classList.remove("active");
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const search = document.getElementById("chatSearchInput");
+        const sendBtn = document.getElementById("chatSendBtn");
+        const msgInput = document.getElementById("chatMessageInput");
+        if (search) search.addEventListener("input", e => renderLists(e.target.value));
+        if (sendBtn) sendBtn.addEventListener("click", sendMessage);
+        if (msgInput) msgInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+    });
+})();

@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
 
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=3" />
     <link rel="apple-touch-icon" href="favicon.png?v=3" />
@@ -47,6 +47,7 @@
             <button class="subnav-item" data-tab="back" onclick="navigate('back')">Бэк-зона</button>
             <button class="subnav-item" data-tab="reports" onclick="alert('Раздел «Отчёты» в разработке')">Отчёты</button>
             <button class="subnav-item" data-tab="service" onclick="alert('Раздел «Служебные операции» в разработке')">Служебные операции</button>
+                <button class="subnav-item" data-tab="service" id="nav-chat-btn" onclick="openChatTab(this)">Чат операторов</button>
         </div>
     </nav>
 
@@ -175,7 +176,60 @@
                 <div class="muted-note">Рабочая область задач</div>
             </aside>
         </div>
-    </main>
+    
+    <section id="page-chat" class="chat-page" style="display:none;">
+        <h1 class="chat-page-title">Чат операторов</h1>
+        <div class="chat-layout">
+            <aside class="chat-card chat-sidebar">
+                <h2 class="chat-col-title">Чаты</h2>
+                <div class="chat-search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C96A5" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+                    <input type="text" id="chatSearchInput" placeholder="Найти чат">
+                </div>
+                <div class="chat-group-label">Рабочие каналы</div>
+                <div id="chatChannelsList"></div>
+                <div class="chat-group-label" style="margin-top:16px;">Личные сообщения</div>
+                <div id="chatDmList"></div>
+            </aside>
+
+            <section class="chat-card chat-main">
+                <div class="chat-main-header">
+                    <h2 class="chat-col-title" id="chatActiveTitle">Координация смены</h2>
+                    <div class="chat-main-sub" id="chatActiveSub">Общий канал · Новосибирск</div>
+                </div>
+                <div class="chat-date-divider"><span>Сегодня, 30 ноября</span></div>
+                <div class="chat-messages" id="chatMessagesList"></div>
+                <div class="chat-input-bar">
+                    <span class="chat-attach-icon" title="Прикрепить файл">📎</span>
+                    <input type="text" id="chatMessageInput" placeholder="Написать сообщение...">
+                    <button type="button" class="chat-send-btn" id="chatSendBtn" title="Отправить">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    </button>
+                </div>
+            </section>
+
+            <aside class="chat-card chat-info">
+                <div class="chat-info-section">
+                    <div class="chat-info-heading">📌 Закреплённые</div>
+                    <div class="chat-notice-card chat-notice-pinned">
+                        <div class="chat-notice-title">📌 Сверка перед закрытием</div>
+                        <p>Сверьте число отправлений с реестром перед закрытием ёмкости.</p>
+                        <div class="chat-notice-meta">Анна Соколова · ОПС 664001</div>
+                    </div>
+                </div>
+                <div class="chat-info-section">
+                    <div class="chat-info-heading">⚑ Важные</div>
+                    <div class="chat-notice-card chat-notice-important">
+                        <div class="chat-notice-title">⚑ Передача ёмкостей до 16:10</div>
+                        <p>Рейс в 16:30. Передайте ёмкости заранее, чтобы оформить накладные.</p>
+                        <div class="chat-notice-meta">Илья Морозов · ОПС 664007</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+</main>
 
     <!-- ================= ЭКРАН 2: БЭК-ЗОНА ================= -->
     <main class="workspace hidden" id="screen-back">
@@ -440,6 +494,6 @@
         </div>
     </footer>
 
-    <script src="app.js?v=6"></script>
+    <script src="app.js?v=7"></script>
 </body>
 </html>
