@@ -845,3 +845,5 @@ input[placeholder*="Отсканируйте"] + button {
 .chat-notice-pinned { background: #EAF3FF; }
 .chat-notice-important { background: #FFF5DB; }
 @media (max-width: 1024px) { .chat-layout { grid-template-columns: 1fr; } }
+
+.chat-hidden-sibling { display: none !important; }

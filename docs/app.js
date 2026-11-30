@@ -469,14 +469,15 @@ function submitInvoice() {
             const item = document.createElement("div");
             item.className = "chat-list-item" + (chat.id === activeChatId ? " active" : "");
             const left = chat.type === "channel"
-                ? "<span class="chat-hash">#</span>"
-                : "<span class="chat-avatar">" + chat.initials + "</span>";
-            const badge = chat.unread > 0 ? "<span class="chat-badge">" + chat.unread + "</span>" : "";
-            item.innerHTML = left + "<div class="chat-item-body"><div class="chat-item-name">" + chat.name + "</div><div class="chat-item-preview">" + chat.preview + "</div></div>" + badge;
+                ? "<span class=\"chat-hash\">#</span>"
+                : "<span class=\"chat-avatar\">" + chat.initials + "</span>";
+            const badge = chat.unread > 0 ? "<span class=\"chat-badge\">" + chat.unread + "</span>" : "";
+            item.innerHTML = left + "<div class=\"chat-item-body\"><div class=\"chat-item-name\">" + chat.name + "</div><div class=\"chat-item-preview\">" + chat.preview + "</div></div>" + badge;
             item.onclick = () => {
                 activeChatId = chat.id;
                 chat.unread = 0;
-                renderLists(document.getElementById("chatSearchInput").value);
+                const s = document.getElementById("chatSearchInput");
+                renderLists(s ? s.value : "");
                 renderActiveChat();
             };
             (chat.type === "channel" ? chBox : dmBox).appendChild(item);
@@ -490,12 +491,12 @@ function submitInvoice() {
         document.getElementById("chatActiveSub").textContent = chat.sub;
         const box = document.getElementById("chatMessagesList");
         box.innerHTML = chat.messages.map(m =>
-            "<div class="chat-msg">" +
-                "<span class="chat-avatar">" + m.initials + "</span>" +
-                "<div class="chat-msg-content">" +
-                    "<div class="chat-msg-top"><span class="chat-msg-author">" + m.author + "</span><span class="chat-msg-time">" + m.time + "</span></div>" +
-                    "<div class="chat-msg-role">" + m.role + "</div>" +
-                    "<p class="chat-msg-text">" + m.text + "</p>" +
+            "<div class=\"chat-msg\">" +
+                "<span class=\"chat-avatar\">" + m.initials + "</span>" +
+                "<div class=\"chat-msg-content\">" +
+                    "<div class=\"chat-msg-top\"><span class=\"chat-msg-author\">" + m.author + "</span><span class=\"chat-msg-time\">" + m.time + "</span></div>" +
+                    "<div class=\"chat-msg-role\">" + m.role + "</div>" +
+                    "<p class=\"chat-msg-text\">" + m.text + "</p>" +
                 "</div>" +
             "</div>"
         ).join("");
@@ -512,17 +513,25 @@ function submitInvoice() {
         chat.messages.push({ initials: "ВЫ", author: "Оператор смены", role: "Текущая сессия · АРМ", time: time, text: text });
         chat.preview = "Вы: " + text;
         input.value = "";
-        renderLists(document.getElementById("chatSearchInput").value);
+        const s = document.getElementById("chatSearchInput");
+        renderLists(s ? s.value : "");
         renderActiveChat();
+    }
+
+    function closeChatTab() {
+        const page = document.getElementById("page-chat");
+        const chatBtn = document.getElementById("nav-chat-btn");
+        if (page) page.style.display = "none";
+        document.querySelectorAll(".chat-hidden-sibling").forEach(el => el.classList.remove("chat-hidden-sibling"));
+        if (chatBtn) chatBtn.classList.remove("active");
     }
 
     window.openChatTab = function (btn) {
         const page = document.getElementById("page-chat");
         if (!page) return;
         Array.from(page.parentElement.children).forEach(el => {
-            if (el.id !== "page-chat" && el.tagName !== "HEADER" && el.tagName !== "NAV" && el.tagName !== "FOOTER") {
-                el.dataset.prevDisplay = el.style.display;
-                el.style.display = "none";
+            if (el.id !== "page-chat" && el.tagName !== "HEADER" && el.tagName !== "NAV" && el.tagName !== "FOOTER" && el.tagName !== "SCRIPT") {
+                el.classList.add("chat-hidden-sibling");
             }
         });
         page.style.display = "block";
@@ -537,20 +546,9 @@ function submitInvoice() {
     document.addEventListener("click", e => {
         const navBtn = e.target.closest("nav button, nav a, .subnav button, .subnav a, .tab-home");
         if (navBtn && navBtn.id !== "nav-chat-btn") {
-            const page = document.getElementById("page-chat");
-            const chatBtn = document.getElementById("nav-chat-btn");
-            if (page && page.style.display !== "none") {
-                page.style.display = "none";
-                Array.from(page.parentElement.children).forEach(el => {
-                    if (el.dataset.prevDisplay !== undefined) {
-                        el.style.display = el.dataset.prevDisplay;
-                        delete el.dataset.prevDisplay;
-                    }
-                });
-            }
-            if (chatBtn) chatBtn.classList.remove("active");
+            closeChatTab();
         }
-    });
+    }, true);
 
     document.addEventListener("DOMContentLoaded", () => {
         const search = document.getElementById("chatSearchInput");
