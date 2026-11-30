@@ -363,35 +363,35 @@ function submitInvoice() {
 // Приоритет карточек при поиске: найденные — в начало, пустые — серые и зачёркнутые
 (function () {
     const updateSearchCards = () => {
-        const input = document.querySelector('.search-row input');
-        const grid = document.querySelector('.cards-grid');
-        if (!input || !grid) return;
-
+        const input = document.querySelector(".search-row input");
+        if (!input) return;
         const query = input.value.trim();
-        const cards = grid.querySelectorAll('.menu-card');
 
-        if (!query) {
-            grid.classList.remove('is-searching');
-            cards.forEach(card => card.classList.remove('card-empty'));
-            return;
-        }
-
-        grid.classList.add('is-searching');
-        cards.forEach(card => {
-            const items = card.querySelectorAll('li, a, button, [class*="item"], [class*="link"], [class*="op"]');
-            const hasVisible = Array.from(items).some(el => {
-                if (el.closest('[class*="header"], [class*="head"], [class*="title"]')) return false;
-                const st = window.getComputedStyle(el);
-                return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+        document.querySelectorAll(".cards-grid").forEach(grid => {
+            const cards = grid.querySelectorAll(".menu-card");
+            if (!query) {
+                grid.classList.remove("is-searching");
+                cards.forEach(c => c.classList.remove("card-empty"));
+                return;
+            }
+            grid.classList.add("is-searching");
+            cards.forEach(card => {
+                const items = card.querySelectorAll(".menu-item");
+                const hasVisible = Array.from(items).some(el => {
+                    return el.style.display !== "none" && window.getComputedStyle(el).display !== "none";
+                });
+                card.classList.toggle("card-empty", !hasVisible);
             });
-            card.classList.toggle('card-empty', !hasVisible);
         });
     };
 
-    document.addEventListener('input', (e) => {
-        if (e.target && e.target.closest('.search-row')) setTimeout(updateSearchCards, 0);
+    document.addEventListener("input", e => {
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
     });
-    document.addEventListener('click', (e) => {
-        if (e.target && e.target.closest('.btn-search')) setTimeout(updateSearchCards, 0);
+    document.addEventListener("keyup", e => {
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
+    });
+    document.addEventListener("click", e => {
+        if (e.target && e.target.closest(".btn-search")) setTimeout(updateSearchCards, 10);
     });
 })();
