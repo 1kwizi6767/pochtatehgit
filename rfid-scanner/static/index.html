@@ -594,63 +594,6 @@
   </div>
 
   <!-- ==================== ЛОГИКА ПРИЛОЖЕНИЯ ==================== -->
-  <script>
-    (function () {
-      'use strict';
-
-      // -------------------- НАЧАЛЬНЫЕ ДАННЫЕ --------------------
-      const STORAGE_KEY = 'rfid_stationary_scanner_settings_v2';
-
-      const DEFAULT_SHIPMENTS = [
-        { shpi: '66400107000112', type: 'Мелкий пакет', scanned: false },
-        { shpi: '66400107000101', type: 'Посылка', scanned: true },
-        { shpi: '66400107000102', type: 'Посылка', scanned: true },
-        { shpi: '66400107000103', type: 'Мелкий пакет', scanned: true },
-        { shpi: '66400107000104', type: 'Посылка', scanned: true },
-        { shpi: '66400107000105', type: 'Мелкий пакет', scanned: true },
-        { shpi: '66400107000106', type: 'Посылка', scanned: true },
-        { shpi: '66400107000107', type: 'Мелкий пакет', scanned: true },
-        { shpi: '66400107000108', type: 'Посылка', scanned: true },
-        { shpi: '66400107000109', type: 'Мелкий пакет', scanned: true },
-        { shpi: '66400107000110', type: 'Посылка', scanned: true },
-        { shpi: '66400107000111', type: 'Мелкий пакет', scanned: true },
-      ];
-
-      const DEFAULT_SETTINGS = {
-        antenna: 'Порт 1',
-        power: '18 дБм',
-        trigger: 'Вручную',
-        window: '3 с',
-        repeats: 'Один раз на EPC',
-        sound: 'При расхождении',
-        profile: 'Авто',
-        rssiFilter: 'Выключен',
-        sensitivity: 'По профилю',
-        expected: 'По реестру',
-        extra: 'Показывать',
-        interval: 'По профилю',
-      };
-
-      const SCREEN_TITLES = {
-        batch: 'Подсчёт партии',
-        check: 'Проверка работы',
-        settings: 'Настройки',
-      };
-
-      // -------------------- СОСТОЯНИЕ --------------------
-      let currentScreen = 'batch';
-      let isOnline = true;
-      let shipments = DEFAULT_SHIPMENTS.map(item => ({ ...item }));
-      let extraTags = 0;
-      let settings = loadSettings();
-      let isTestRunning = false;
-      let isRechecking = false;
-      let checkLogs = [
-        { time: '14:27:08', title: 'Тестовая метка', result: '5 из 5' },
-        { time: '14:27:01', title: `Антенна · ${settings.antenna.toLowerCase()}`, result: 'Активна' },
-        { time: '14:26:58', title: 'Связь с платформой', result: 'Установлена' },
-      ];
-
-      // -------------------- DOM-ЭЛЕМЕНТЫ --------------------
-      const headerTitle = document.getElementById('headerTitle');
-      const btn<script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
