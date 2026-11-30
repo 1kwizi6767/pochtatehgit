@@ -898,3 +898,31 @@ body.chat-tab-open .btn-next-client,
 body.chat-tab-open [data-next-client] {
     display: none !important;
 }
+
+/* ПЛАШКА НОВЫЙ КЛИЕНТ ВЕРХНЯЯ */
+.chat-top-bar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.chat-new-client-pill {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    background: #EAF3FF !important;
+    color: #0055A5 !important;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+}
+.chat-new-client-pill:hover {
+    background: #DCEBFF !important;
+}
+.chat-plus-icon {
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 600;
+}
