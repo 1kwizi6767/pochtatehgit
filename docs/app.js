@@ -359,3 +359,39 @@ function submitInvoice() {
     `);
     win.document.close();
 }
+
+// Приоритет карточек при поиске: найденные — в начало, пустые — серые и зачёркнутые
+(function () {
+    const updateSearchCards = () => {
+        const input = document.querySelector(".search-row input");
+        if (!input) return;
+        const query = input.value.trim();
+
+        document.querySelectorAll(".cards-grid").forEach(grid => {
+            const cards = grid.querySelectorAll(".menu-card");
+            if (!query) {
+                grid.classList.remove("is-searching");
+                cards.forEach(c => c.classList.remove("card-empty"));
+                return;
+            }
+            grid.classList.add("is-searching");
+            cards.forEach(card => {
+                const items = card.querySelectorAll(".menu-item");
+                const hasVisible = Array.from(items).some(el => {
+                    return el.style.display !== "none" && window.getComputedStyle(el).display !== "none";
+                });
+                card.classList.toggle("card-empty", !hasVisible);
+            });
+        });
+    };
+
+    document.addEventListener("input", e => {
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
+    });
+    document.addEventListener("keyup", e => {
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
+    });
+    document.addEventListener("click", e => {
+        if (e.target && e.target.closest(".btn-search")) setTimeout(updateSearchCards, 10);
+    });
+})();
