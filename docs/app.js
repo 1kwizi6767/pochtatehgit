@@ -360,46 +360,60 @@ function submitInvoice() {
     win.document.close();
 }
 
-// Приоритет карточек при поиске + уравнивание ё/е
+// Приоритет карточек при поиске + уравнивание ё/е (раздельно для фронт- и бэк-зоны)
 (function () {
     const norm = str => (str || "").toLowerCase().replace(/ё/g, "е");
 
-    const updateSearch = () => {
-        const input = document.querySelector(".search-row input");
-        if (!input) return;
+    const findGrid = row => {
+        let el = row ? row.parentElement : null;
+        while (el && el !== document.body) {
+            const grid = el.querySelector(".cards-grid");
+            if (grid) return grid;
+            el = el.parentElement;
+        }
+        return null;
+    };
+
+    const updateSearch = row => {
+        if (!row) return;
+        const input = row.querySelector("input");
+        const grid = findGrid(row);
+        if (!input || !grid) return;
+
         const query = norm(input.value.trim());
+        const cards = grid.querySelectorAll(".menu-card");
 
-        document.querySelectorAll(".cards-grid").forEach(grid => {
-            const cards = grid.querySelectorAll(".menu-card");
-            if (!query) {
-                grid.classList.remove("is-searching");
-                cards.forEach(c => {
-                    c.classList.remove("card-empty");
-                    c.querySelectorAll(".menu-item").forEach(el => el.style.display = "");
-                });
-                return;
-            }
-
-            grid.classList.add("is-searching");
-            cards.forEach(card => {
-                let hasVisible = false;
-                card.querySelectorAll(".menu-item").forEach(el => {
-                    const match = norm(el.textContent).includes(query);
-                    el.style.display = match ? "" : "none";
-                    if (match) hasVisible = true;
-                });
-                card.classList.toggle("card-empty", !hasVisible);
+        if (!query) {
+            grid.classList.remove("is-searching");
+            cards.forEach(c => {
+                c.classList.remove("card-empty");
+                c.querySelectorAll(".menu-item").forEach(el => el.style.display = "");
             });
+            return;
+        }
+
+        grid.classList.add("is-searching");
+        cards.forEach(card => {
+            let hasVisible = false;
+            card.querySelectorAll(".menu-item").forEach(el => {
+                const match = norm(el.textContent).includes(query);
+                el.style.display = match ? "" : "none";
+                if (match) hasVisible = true;
+            });
+            card.classList.toggle("card-empty", !hasVisible);
         });
     };
 
     document.addEventListener("input", e => {
-        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearch, 15);
+        const row = e.target && e.target.closest(".search-row");
+        if (row) setTimeout(() => updateSearch(row), 15);
     });
     document.addEventListener("keyup", e => {
-        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearch, 15);
+        const row = e.target && e.target.closest(".search-row");
+        if (row) setTimeout(() => updateSearch(row), 15);
     });
     document.addEventListener("click", e => {
-        if (e.target && e.target.closest(".btn-search")) setTimeout(updateSearch, 15);
+        const btn = e.target && e.target.closest(".btn-search");
+        if (btn) setTimeout(() => updateSearch(btn.closest(".search-row")), 15);
     });
 })();

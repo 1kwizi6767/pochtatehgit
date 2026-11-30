@@ -788,3 +788,14 @@ body {
     text-decoration: line-through;
     color: #8C93A3;
 }
+
+/* ФИКС КНОПКИ ДОБАВИТЬ */
+input[placeholder*="Отсканируйте"] {
+    min-width: 0 !important;
+    flex: 1 1 0% !important;
+    width: 100% !important;
+}
+input[placeholder*="Отсканируйте"] + button {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+}
