@@ -1,9 +1,49 @@
-let containersState = [];
+const DB_KEY = "pochtatech_db_v1";
+
+const DEFAULT_DB = {
+    shipments: [
+        { barcode: "11102411167559", type: "Посылка", weight_g: 1200, group_id: "", direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП", status: "in_container" },
+        { barcode: "11102411167560", type: "Посылка", weight_g: 2400, group_id: "", direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП", status: "available" },
+        { barcode: "11102411167561", type: "Бандероль", weight_g: 450, group_id: "", direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП", status: "available" },
+        { barcode: "11102411167562", type: "Посылка", weight_g: 3100, group_id: "", direction: "200980, АСЦ цех логистики", status: "available" },
+        { barcode: "21019211721715", type: "Бандероль", weight_g: 200, group_id: "21019211721715", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721711", type: "Бандероль", weight_g: 200, group_id: "21019211721715", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721713", type: "Бандероль", weight_g: 200, group_id: "21019211721715", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721717", type: "Бандероль", weight_g: 200, group_id: "21019211721715", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721718", type: "Бандероль", weight_g: 200, group_id: "21019211721716", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721716", type: "Бандероль", weight_g: 200, group_id: "21019211721716", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721712", type: "Бандероль", weight_g: 200, group_id: "21019211721716", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "21019211721719", type: "Бандероль", weight_g: 200, group_id: "21019211721716", direction: "200980, АСЦ цех логистики", status: "ready_invoice" },
+        { barcode: "2112232218211232", type: "Мешок", weight_g: 2000, group_id: "", direction: "200980, АСЦ цех логистики", status: "ready_invoice" }
+    ],
+    containers: [
+        {
+            id: 1, name: "№ 1 Мешок", status: "Новая", content_type: "С рег. отправлениями",
+            direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП", container_type: "Мешок",
+            tare_model: "Стандартный", seal_number: "", max_weight_g: 10000, tare_weight_g: 110
+        }
+    ],
+    container_items: [{ container_id: 1, barcode: "11102411167559" }],
+    invoices: []
+};
+
+function getDB() {
+    const raw = localStorage.getItem(DB_KEY);
+    if (!raw) {
+        const copy = JSON.parse(JSON.stringify(DEFAULT_DB));
+        localStorage.setItem(DB_KEY, JSON.stringify(copy));
+        return copy;
+    }
+    return JSON.parse(raw);
+}
+
+function saveDB(db) {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
 let activeContainerId = null;
-let invoiceItemsState = [];
 let selectedInvoiceBarcodes = new Set();
 
-// Переключение экранов
 function navigate(screen) {
     ["front", "back", "containers", "invoices"].forEach(id => {
         document.getElementById(`screen-${id}`).classList.add("hidden");
@@ -16,11 +56,10 @@ function navigate(screen) {
         btn.classList.toggle("active", isFront || isBack);
     });
 
-    if (screen === "containers") loadContainers();
-    if (screen === "invoices") loadInvoiceItems();
+    if (screen === "containers") renderContainers();
+    if (screen === "invoices") renderInvoiceTable();
 }
 
-// Поиск по карточкам
 function filterCards(screenId, query) {
     const q = query.trim().toLowerCase();
     document.querySelectorAll(`#${screenId} .menu-item`).forEach(el => {
@@ -28,7 +67,6 @@ function filterCards(screenId, query) {
     });
 }
 
-// Цвет шкалы заполненности из палитры Figma
 function getFillColor(percent) {
     if (percent < 25) return "#5CE68A";
     if (percent < 50) return "#B3D94C";
@@ -39,20 +77,24 @@ function getFillColor(percent) {
 
 // ================= ЭКРАН 3: ЁМКОСТИ =================
 
-async function loadContainers() {
-    const res = await fetch("/api/containers");
-    containersState = await res.json();
-    if (!activeContainerId && containersState.length) {
-        activeContainerId = containersState[0].id;
-    }
-    renderContainers();
-}
-
 function renderContainers() {
+    const db = getDB();
+    const shipMap = Object.fromEntries(db.shipments.map(s => [String(s.barcode), s]));
+    const enriched = db.containers.map(c => {
+        const items = db.container_items
+            .filter(l => l.container_id === c.id)
+            .map(l => shipMap[String(l.barcode)])
+            .filter(Boolean);
+        const itemsWeight = items.reduce((sum, i) => sum + Number(i.weight_g || 0), 0);
+        return { ...c, items, items_count: items.length, total_weight_g: Number(c.tare_weight_g || 0) + itemsWeight };
+    });
+
+    if (!activeContainerId && enriched.length) activeContainerId = enriched[0].id;
+
     const list = document.getElementById("containers-list");
     list.innerHTML = "";
 
-    containersState.forEach(c => {
+    enriched.forEach(c => {
         const pct = Math.min(100, Math.round((c.total_weight_g / c.max_weight_g) * 100));
         const card = document.createElement("div");
         card.className = `container-card ${c.id === activeContainerId ? "active" : ""}`;
@@ -75,13 +117,11 @@ function renderContainers() {
         list.appendChild(card);
     });
 
-    const active = containersState.find(c => c.id === activeContainerId);
+    const active = enriched.find(c => c.id === activeContainerId);
     if (!active) return;
 
-    // Таблица вложений
     document.getElementById("container-items-count").textContent = active.items.length;
-    const tbody = document.getElementById("container-items-tbody");
-    tbody.innerHTML = active.items.map(it => `
+    document.getElementById("container-items-tbody").innerHTML = active.items.map(it => `
         <tr>
             <td><input type="checkbox" class="cont-item-cb" value="${it.barcode}"></td>
             <td>${it.barcode}</td>
@@ -90,7 +130,6 @@ function renderContainers() {
         </tr>
     `).join("") || `<tr><td colspan="4" style="color:#888;text-align:center;">Нет вложений</td></tr>`;
 
-    // Свойства справа
     document.getElementById("prop-container-name").textContent = active.name;
     document.getElementById("prop-container-status").textContent = active.status;
     document.getElementById("prop-content-type").value = active.content_type;
@@ -102,84 +141,89 @@ function renderContainers() {
     });
 }
 
-async function createNewContainer() {
-    const res = await fetch("/api/containers", { method: "POST" });
-    const created = await res.json();
-    activeContainerId = created.id;
-    await loadContainers();
+function createNewContainer() {
+    const db = getDB();
+    const nextId = Math.max(0, ...db.containers.map(c => c.id)) + 1;
+    db.containers.push({
+        id: nextId, name: `№ ${nextId} Мешок`, status: "Новая",
+        content_type: "С рег. отправлениями", direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП",
+        container_type: "Мешок", tare_model: "Стандартный", seal_number: "",
+        max_weight_g: 10000, tare_weight_g: 110
+    });
+    saveDB(db);
+    activeContainerId = nextId;
+    renderContainers();
 }
 
-async function addBarcodeToActiveContainer() {
+function addBarcodeToActiveContainer() {
     const input = document.getElementById("container-barcode-input");
     const barcode = input.value.trim();
     if (!barcode || !activeContainerId) return;
 
-    const res = await fetch(`/api/containers/${activeContainerId}/items`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcode })
-    });
-    if (!res.ok) {
-        const err = await res.json();
-        alert(err.detail || "Ошибка добавления");
-        return;
+    const db = getDB();
+    if (db.container_items.some(l => String(l.barcode) === barcode)) {
+        return alert("Этот ШПИ уже вложен в ёмкость");
     }
+    let ship = db.shipments.find(s => String(s.barcode) === barcode);
+    if (!ship) {
+        ship = { barcode, type: "Посылка", weight_g: 850, group_id: "", direction: "108978 ЛЦ ВНУКОВО-2 УАОСПП", status: "in_container" };
+        db.shipments.push(ship);
+    } else {
+        ship.status = "in_container";
+    }
+    db.container_items.push({ container_id: activeContainerId, barcode });
+    saveDB(db);
     input.value = "";
-    await loadContainers();
+    renderContainers();
 }
 
-async function removeSelectedContainerItems() {
-    const barcodes = [...document.querySelectorAll(".cont-item-cb:checked")].map(el => el.value);
-    if (!barcodes.length) return alert("Выберите вложения для исключения");
+function removeSelectedContainerItems() {
+    const barcodes = new Set([...document.querySelectorAll(".cont-item-cb:checked")].map(el => el.value));
+    if (!barcodes.size) return alert("Выберите вложения для исключения");
 
-    await fetch(`/api/containers/${activeContainerId}/items`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcodes })
-    });
-    await loadContainers();
+    const db = getDB();
+    db.container_items = db.container_items.filter(
+        l => !(l.container_id === activeContainerId && barcodes.has(String(l.barcode)))
+    );
+    saveDB(db);
+    renderContainers();
 }
 
-async function saveContainerProps() {
+function saveContainerProps() {
     if (!activeContainerId) return;
-    const tareModel = document.querySelector('input[name="tare_model"]:checked')?.value || "Стандартный";
-    await fetch(`/api/containers/${activeContainerId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            content_type: document.getElementById("prop-content-type").value,
-            direction: document.getElementById("prop-direction").value,
-            container_type: document.getElementById("prop-container-type").value,
-            tare_model: tareModel,
-            seal_number: document.getElementById("prop-seal-number").value
-        })
-    });
-    await loadContainers();
+    const db = getDB();
+    const c = db.containers.find(x => x.id === activeContainerId);
+    if (!c) return;
+    c.content_type = document.getElementById("prop-content-type").value;
+    c.direction = document.getElementById("prop-direction").value;
+    c.container_type = document.getElementById("prop-container-type").value;
+    c.name = `№ ${c.id} ${c.container_type}`;
+    c.tare_model = document.querySelector('input[name="tare_model"]:checked')?.value || "Стандартный";
+    c.seal_number = document.getElementById("prop-seal-number").value;
+    saveDB(db);
+    renderContainers();
 }
 
-async function finalizeContainers() {
-    const res = await fetch("/api/containers/finalize", { method: "POST" });
-    const data = await res.json();
-    alert(data.message);
-    await loadContainers();
+function finalizeContainers() {
+    const db = getDB();
+    db.containers.forEach(c => { if (c.status === "Новая") c.status = "Сформирована"; });
+    saveDB(db);
+    alert("Все ёмкости сформированы и сохранены");
+    renderContainers();
 }
 
 // ================= ЭКРАН 4: НАКЛАДНЫЕ =================
 
-async function loadInvoiceItems() {
-    const res = await fetch("/api/invoice-items");
-    invoiceItemsState = await res.json();
-    renderInvoiceTable();
-}
-
 function renderInvoiceTable() {
+    const db = getDB();
+    const ready = db.shipments.filter(s => s.status === "ready_invoice");
     const tbody = document.getElementById("invoice-tbody");
     tbody.innerHTML = "";
 
     const groups = {};
     const singles = [];
 
-    invoiceItemsState.forEach(item => {
+    ready.forEach(item => {
         if (item.group_id) {
             if (!groups[item.group_id]) groups[item.group_id] = [];
             groups[item.group_id].push(item);
@@ -188,17 +232,11 @@ function renderInvoiceTable() {
         }
     });
 
-    // Группы РПО
     Object.entries(groups).forEach(([groupId, items]) => {
         const groupWeight = items.reduce((acc, i) => acc + Number(i.weight_g), 0);
         const trGroup = document.createElement("tr");
         trGroup.className = "group-row";
-        trGroup.innerHTML = `
-            <td>▾ ${groupId}</td>
-            <td>Группа РПО</td>
-            <td class="right">${groupWeight.toLocaleString("ru-RU")}</td>
-            <td></td>
-        `;
+        trGroup.innerHTML = `<td>▾ ${groupId}</td><td>Группа РПО</td><td class="right">${groupWeight.toLocaleString("ru-RU")}</td><td></td>`;
         tbody.appendChild(trGroup);
 
         items.forEach(it => {
@@ -215,7 +253,6 @@ function renderInvoiceTable() {
         });
     });
 
-    // Одиночные ёмкости (мешки)
     singles.forEach(it => {
         const checked = selectedInvoiceBarcodes.has(String(it.barcode));
         const tr = document.createElement("tr");
@@ -230,7 +267,7 @@ function renderInvoiceTable() {
     });
 
     document.getElementById("selected-invoice-count").textContent = selectedInvoiceBarcodes.size;
-    document.getElementById("invoice-total-places").textContent = invoiceItemsState.length;
+    document.getElementById("invoice-total-places").textContent = ready.length;
     document.getElementById("invoice-sub-stats").textContent =
         `Групп РПО: ${Object.keys(groups).length} · Ёмкостей: ${singles.length}`;
 }
@@ -246,45 +283,115 @@ function clearInvoiceSelection() {
     renderInvoiceTable();
 }
 
-async function addInvoiceBarcode() {
+function addInvoiceBarcode() {
     const input = document.getElementById("invoice-barcode-input");
     const barcode = input.value.trim();
     if (!barcode) return;
 
-    await fetch("/api/invoice-items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcode })
-    });
-    input.value = "";
-    await loadInvoiceItems();
-}
-
-async function removeSelectedInvoiceItems() {
-    if (!selectedInvoiceBarcodes.size) return;
-    await fetch("/api/invoice-items", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcodes: [...selectedInvoiceBarcodes] })
-    });
-    selectedInvoiceBarcodes.clear();
-    await loadInvoiceItems();
-}
-
-async function submitInvoice() {
-    const barcodes = invoiceItemsState.map(i => String(i.barcode));
-    if (!barcodes.length) return alert("Добавьте хотя бы одно отправление");
-
-    const res = await fetch("/api/invoices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            destination: document.getElementById("invoice-destination").value,
-            barcodes
-        })
-    });
-    const data = await res.json();
-    if (data.ok) {
-        window.open(data.print_url, "_blank");
+    const db = getDB();
+    const existing = db.shipments.find(s => String(s.barcode) === barcode);
+    if (existing) {
+        existing.status = "ready_invoice";
+    } else {
+        db.shipments.push({
+            barcode,
+            type: barcode.startsWith("211") ? "Мешок" : "Бандероль",
+            weight_g: barcode.startsWith("211") ? 2000 : 250,
+            group_id: "",
+            direction: "200980, АСЦ цех логистики",
+            status: "ready_invoice"
+        });
     }
+    saveDB(db);
+    input.value = "";
+    renderInvoiceTable();
 }
+
+function removeSelectedInvoiceItems() {
+    if (!selectedInvoiceBarcodes.size) return;
+    const db = getDB();
+    db.shipments.forEach(s => {
+        if (selectedInvoiceBarcodes.has(String(s.barcode))) s.status = "available";
+    });
+    saveDB(db);
+    selectedInvoiceBarcodes.clear();
+    renderInvoiceTable();
+}
+
+function submitInvoice() {
+    const db = getDB();
+    const ready = db.shipments.filter(s => s.status === "ready_invoice");
+    if (!ready.length) return alert("Добавьте хотя бы одно отправление");
+
+    const now = new Date();
+    const invId = `Ф23-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${String(db.invoices.length + 1).padStart(3, "0")}`;
+    const destination = document.getElementById("invoice-destination").value;
+    const totalWeight = ready.reduce((sum, i) => sum + Number(i.weight_g || 0), 0);
+    const createdAt = now.toLocaleString("ru-RU");
+
+    db.invoices.push({ invoice_id: invId, created_at: createdAt, destination, places_count: ready.length, total_weight_g: totalWeight });
+    saveDB(db);
+
+    const rowsHtml = ready.map((it, idx) =>
+        `<tr><td>${idx + 1}</td><td>${it.barcode}</td><td>${it.type}</td><td>${it.weight_g} г</td></tr>`
+    ).join("");
+
+    const win = window.open("", "_blank");
+    win.document.write(`
+        <!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Накладная ф.23 — ${invId}</title>
+        <style>
+            body{font-family:Arial,sans-serif;padding:32px;color:#111}
+            table{width:100%;border-collapse:collapse;margin-top:12px}
+            th,td{border:1px solid #333;padding:8px 10px;text-align:left;font-size:13px}
+            th{background:#f0f3f7}
+            .sign{margin-top:40px;display:flex;justify-content:space-between;font-size:14px}
+            @media print{.no-print{display:none}}
+        </style></head><body>
+            <div class="no-print" style="margin-bottom:16px">
+                <button onclick="window.print()" style="padding:8px 16px;cursor:pointer">Печать / Сохранить в PDF</button>
+            </div>
+            <h2>НАКЛАДНАЯ ф.23 № ${invId}</h2>
+            <p><strong>Дата:</strong> ${createdAt}<br><strong>Направление:</strong> ${destination}<br>
+            <strong>Всего мест:</strong> ${ready.length} · <strong>Общая масса:</strong> ${totalWeight} г</p>
+            <table><thead><tr><th>№</th><th>ШПИ</th><th>Вид</th><th>Масса</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+            <div class="sign"><div>Сдал (оператор ОПС): ___________________</div><div>Принял (водитель): ___________________</div></div>
+        </body></html>
+    `);
+    win.document.close();
+}
+
+// Приоритет карточек при поиске: найденные — в начало, пустые — серые и зачёркнутые
+(function () {
+    const updateSearchCards = () => {
+        const input = document.querySelector('.search-row input');
+        const grid = document.querySelector('.cards-grid');
+        if (!input || !grid) return;
+
+        const query = input.value.trim();
+        const cards = grid.querySelectorAll('.menu-card');
+
+        if (!query) {
+            grid.classList.remove('is-searching');
+            cards.forEach(card => card.classList.remove('card-empty'));
+            return;
+        }
+
+        grid.classList.add('is-searching');
+        cards.forEach(card => {
+            const items = card.querySelectorAll('li, a, button, [class*="item"], [class*="link"], [class*="op"]');
+            const hasVisible = Array.from(items).some(el => {
+                if (el.closest('[class*="header"], [class*="head"], [class*="title"]')) return false;
+                const st = window.getComputedStyle(el);
+                return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+            });
+            card.classList.toggle('card-empty', !hasVisible);
+        });
+    };
+
+    document.addEventListener('input', (e) => {
+        if (e.target && e.target.closest('.search-row')) setTimeout(updateSearchCards, 0);
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('.btn-search')) setTimeout(updateSearchCards, 0);
+    });
+})();

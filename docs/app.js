@@ -359,3 +359,39 @@ function submitInvoice() {
     `);
     win.document.close();
 }
+
+// Приоритет карточек при поиске: найденные — в начало, пустые — серые и зачёркнутые
+(function () {
+    const updateSearchCards = () => {
+        const input = document.querySelector('.search-row input');
+        const grid = document.querySelector('.cards-grid');
+        if (!input || !grid) return;
+
+        const query = input.value.trim();
+        const cards = grid.querySelectorAll('.menu-card');
+
+        if (!query) {
+            grid.classList.remove('is-searching');
+            cards.forEach(card => card.classList.remove('card-empty'));
+            return;
+        }
+
+        grid.classList.add('is-searching');
+        cards.forEach(card => {
+            const items = card.querySelectorAll('li, a, button, [class*="item"], [class*="link"], [class*="op"]');
+            const hasVisible = Array.from(items).some(el => {
+                if (el.closest('[class*="header"], [class*="head"], [class*="title"]')) return false;
+                const st = window.getComputedStyle(el);
+                return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+            });
+            card.classList.toggle('card-empty', !hasVisible);
+        });
+    };
+
+    document.addEventListener('input', (e) => {
+        if (e.target && e.target.closest('.search-row')) setTimeout(updateSearchCards, 0);
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('.btn-search')) setTimeout(updateSearchCards, 0);
+    });
+})();

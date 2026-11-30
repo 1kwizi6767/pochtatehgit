@@ -762,3 +762,29 @@ body {
         text-align: center;
     }
 }
+
+/* ================= ПОИСК: ПРИОРИТЕТ КАРТОЧЕК ================= */
+.cards-grid.is-searching {
+    align-items: start;
+}
+.cards-grid.is-searching .grid-col {
+    display: contents;
+}
+.cards-grid.is-searching .menu-card {
+    order: 1;
+    transition: opacity 0.2s ease, filter 0.2s ease;
+}
+.cards-grid.is-searching .menu-card.card-empty {
+    order: 2;
+    opacity: 0.5;
+    filter: grayscale(1);
+    background: #F4F5F7;
+    box-shadow: none;
+}
+.cards-grid.is-searching .menu-card.card-empty h2,
+.cards-grid.is-searching .menu-card.card-empty h3,
+.cards-grid.is-searching .menu-card.card-empty .card-title,
+.cards-grid.is-searching .menu-card.card-empty .menu-card-title {
+    text-decoration: line-through;
+    color: #8C93A3;
+}
