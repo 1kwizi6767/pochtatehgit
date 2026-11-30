@@ -521,6 +521,7 @@ function submitInvoice() {
     function closeChatTab() {
         const page = document.getElementById("page-chat");
         const chatBtn = document.getElementById("nav-chat-btn");
+        document.body.classList.remove("chat-tab-open");
         if (page) page.style.setProperty("display", "none", "important");
         document.querySelectorAll(".chat-hidden-sibling").forEach(el => el.classList.remove("chat-hidden-sibling"));
         if (chatBtn) chatBtn.classList.remove("active");
@@ -550,6 +551,7 @@ function submitInvoice() {
                 el.classList.add("chat-hidden-sibling");
             }
         });
+        document.body.classList.add("chat-tab-open");
         page.style.setProperty("display", "block", "important");
         if (btn && btn.parentElement) {
             btn.parentElement.querySelectorAll(".active").forEach(el => el.classList.remove("active"));
