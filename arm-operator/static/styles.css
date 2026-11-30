@@ -847,3 +847,9 @@ input[placeholder*="Отсканируйте"] + button {
 @media (max-width: 1024px) { .chat-layout { grid-template-columns: 1fr; } }
 
 .chat-hidden-sibling { display: none !important; }
+
+/* ИКОНКИ ЧАТА КАК В МАКЕТЕ */
+.chat-info-heading { display: flex; align-items: center; gap: 8px; }
+.chat-notice-title { display: flex; align-items: center; gap: 6px; }
+.chat-info-heading svg, .chat-notice-title svg, .chat-attach-icon svg { display: block; flex-shrink: 0; }
+.chat-attach-icon { display: inline-flex; align-items: center; }
