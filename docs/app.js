@@ -360,25 +360,33 @@ function submitInvoice() {
     win.document.close();
 }
 
-// Приоритет карточек при поиске: найденные — в начало, пустые — серые и зачёркнутые
+// Приоритет карточек при поиске + уравнивание ё/е
 (function () {
-    const updateSearchCards = () => {
+    const norm = str => (str || "").toLowerCase().replace(/ё/g, "е");
+
+    const updateSearch = () => {
         const input = document.querySelector(".search-row input");
         if (!input) return;
-        const query = input.value.trim();
+        const query = norm(input.value.trim());
 
         document.querySelectorAll(".cards-grid").forEach(grid => {
             const cards = grid.querySelectorAll(".menu-card");
             if (!query) {
                 grid.classList.remove("is-searching");
-                cards.forEach(c => c.classList.remove("card-empty"));
+                cards.forEach(c => {
+                    c.classList.remove("card-empty");
+                    c.querySelectorAll(".menu-item").forEach(el => el.style.display = "");
+                });
                 return;
             }
+
             grid.classList.add("is-searching");
             cards.forEach(card => {
-                const items = card.querySelectorAll(".menu-item");
-                const hasVisible = Array.from(items).some(el => {
-                    return el.style.display !== "none" && window.getComputedStyle(el).display !== "none";
+                let hasVisible = false;
+                card.querySelectorAll(".menu-item").forEach(el => {
+                    const match = norm(el.textContent).includes(query);
+                    el.style.display = match ? "" : "none";
+                    if (match) hasVisible = true;
                 });
                 card.classList.toggle("card-empty", !hasVisible);
             });
@@ -386,12 +394,12 @@ function submitInvoice() {
     };
 
     document.addEventListener("input", e => {
-        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearch, 15);
     });
     document.addEventListener("keyup", e => {
-        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearchCards, 10);
+        if (e.target && e.target.closest(".search-row")) setTimeout(updateSearch, 15);
     });
     document.addEventListener("click", e => {
-        if (e.target && e.target.closest(".btn-search")) setTimeout(updateSearchCards, 10);
+        if (e.target && e.target.closest(".btn-search")) setTimeout(updateSearch, 15);
     });
 })();
