@@ -599,3 +599,169 @@ window.openNewClientFromChat = function () {
         msgInput.focus();
     }
 };
+
+
+/* --- Saved invoices list & search (non-destructive addon) --- */
+(function () {
+    if (window.__armSavedInvoicesAddonLoaded) return;
+    window.__armSavedInvoicesAddonLoaded = true;
+
+    function readInvoicesSafe() {
+        try {
+            if (typeof getDB === "function") {
+                const db = getDB();
+                if (db && Array.isArray(db.invoices)) return db.invoices;
+            }
+        } catch (_) {}
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            try {
+                const parsed = JSON.parse(localStorage.getItem(key) || "null");
+                if (parsed && Array.isArray(parsed.invoices)) return parsed.invoices;
+            } catch (_) {}
+        }
+        return [];
+    }
+
+    function openSavedInvoiceForm(inv) {
+        if (!inv) return;
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const rowsHtml = items.length
+            ? items.map((it, idx) =>
+                `<tr><td>${idx + 1}</td><td>${it.barcode || "-"}</td><td>${it.type || "-"}</td><td>${it.weight_g ?? 0} г</td></tr>`
+            ).join("")
+            : `<tr><td colspan="4">Мест: ${inv.places_count || 0} · Масса: ${inv.total_weight_g || 0} г</td></tr>`;
+
+        const win = window.open("", "_blank");
+        if (!win) return;
+        win.document.write(`
+            <!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Накладная ф.23 — ${inv.invoice_id}</title>
+            <style>
+                body{font-family:Arial,sans-serif;padding:32px;color:#111}
+                table{width:100%;border-collapse:collapse;margin-top:12px}
+                th,td{border:1px solid #333;padding:8px 10px;text-align:left;font-size:13px}
+                th{background:#f0f3f7}
+                .sign{margin-top:40px;display:flex;justify-content:space-between;font-size:14px}
+                @media print{.no-print{display:none}}
+            </style></head><body>
+                <div class="no-print" style="margin-bottom:16px">
+                    <button onclick="window.print()" style="padding:8px 16px;cursor:pointer">Печать / Сохранить в PDF</button>
+                </div>
+                <h2>НАКЛАДНАЯ ф.23 № ${inv.invoice_id}</h2>
+                <p><strong>Дата:</strong> ${inv.created_at || "-"}<br><strong>Направление:</strong> ${inv.destination || "-"}<br>
+                <strong>Всего мест:</strong> ${inv.places_count ?? items.length} · <strong>Общая масса:</strong> ${inv.total_weight_g ?? 0} г</p>
+                <table><thead><tr><th>№</th><th>ШПИ</th><th>Вид</th><th>Масса</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+                <div class="sign"><div>Сдал (оператор ОПС): ___________________</div><div>Принял (водитель): ___________________</div></div>
+            </body></html>
+        `);
+        win.document.close();
+    }
+
+    function renderSavedInvoicesBlock() {
+        const destInput = document.getElementById("invoice-destination");
+        const host =
+            (destInput && (destInput.closest(".card, .panel, .box, section, main, .content") || destInput.parentElement?.parentElement)) ||
+            document.querySelector("main, .content, #app") ||
+            document.body;
+        if (!host) return;
+
+        let box = document.getElementById("armSavedInvoicesBox");
+        if (!box) {
+            box = document.createElement("div");
+            box.id = "armSavedInvoicesBox";
+            box.style.cssText = "margin-top:20px;padding:16px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;";
+            box.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+                    <strong style="font-size:15px">Созданные накладные (<span id="armSavedInvoicesCount">0</span>)</strong>
+                    <input id="armSavedInvoicesSearch" type="search" placeholder="Поиск по номеру, направлению, дате или ШПИ..." style="padding:8px 12px;border:1px solid #94a3b8;border-radius:6px;min-width:280px;background:#fff" />
+                </div>
+                <div id="armSavedInvoicesList" style="display:flex;flex-direction:column;gap:8px"></div>
+            `;
+            host.appendChild(box);
+
+            const searchInput = box.querySelector("#armSavedInvoicesSearch");
+            searchInput.addEventListener("input", () => paintList(searchInput.value));
+        }
+
+        function paintList(query = "") {
+            const q = String(query || "").trim().toLowerCase();
+            const all = readInvoicesSafe();
+            const filtered = all.filter((inv) => {
+                if (!q) return true;
+                const itemsText = Array.isArray(inv.items)
+                    ? inv.items.map((x) => `${x.barcode || ""} ${x.type || ""}`).join(" ")
+                    : "";
+                const hay = `${inv.invoice_id || ""} ${inv.destination || ""} ${inv.created_at || ""} ${itemsText}`.toLowerCase();
+                return hay.includes(q);
+            });
+
+            const countEl = box.querySelector("#armSavedInvoicesCount");
+            const listEl = box.querySelector("#armSavedInvoicesList");
+            if (countEl) countEl.textContent = String(filtered.length);
+
+            if (!filtered.length) {
+                listEl.innerHTML = `<div style="font-size:13px;color:#64748b">${q ? "Ничего не найдено по запросу." : "Созданных накладных пока нет."}</div>`;
+                return;
+            }
+
+            const ordered = filtered.slice().reverse();
+            listEl.innerHTML = ordered.map((inv, idx) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff">
+                    <div style="font-size:13px;line-height:1.45">
+                        <b>${inv.invoice_id}</b> · ${inv.destination || "-"}<br>
+                        <span style="font-size:12px;color:#64748b">Дата: ${inv.created_at || "-"} · Мест: ${inv.places_count ?? 0} · Масса: ${inv.total_weight_g ?? 0} г</span>
+                    </div>
+                    <button type="button" data-open-saved-inv="${idx}" style="padding:6px 12px;cursor:pointer;border:1px solid #94a3b8;border-radius:6px;background:#f1f5f9">Открыть ф.23</button>
+                </div>
+            `).join("");
+
+            listEl.querySelectorAll("[data-open-saved-inv]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    openSavedInvoiceForm(ordered[Number(btn.dataset.openSavedInv)]);
+                });
+            });
+        }
+
+        const currentQuery = box.querySelector("#armSavedInvoicesSearch")?.value || "";
+        paintList(currentQuery);
+    }
+
+    if (typeof submitInvoice === "function") {
+        const prevSubmitInvoice = submitInvoice;
+        submitInvoice = function patchedSubmitInvoice() {
+            let snapshot = [];
+            try {
+                if (typeof getDB === "function") {
+                    const dbBefore = getDB();
+                    if (dbBefore && Array.isArray(dbBefore.shipments)) {
+                        snapshot = dbBefore.shipments
+                            .filter((s) => s.status === "ready_invoice")
+                            .map((s) => ({ barcode: s.barcode, type: s.type, weight_g: s.weight_g }));
+                    }
+                }
+            } catch (_) {}
+
+            const result = prevSubmitInvoice.apply(this, arguments);
+
+            try {
+                if (typeof getDB === "function") {
+                    const dbAfter = getDB();
+                    if (dbAfter && Array.isArray(dbAfter.invoices) && dbAfter.invoices.length) {
+                        const lastInv = dbAfter.invoices[dbAfter.invoices.length - 1];
+                        if (!lastInv.items && snapshot.length) {
+                            lastInv.items = snapshot;
+                            if (typeof saveDB === "function") saveDB(dbAfter);
+                        }
+                    }
+                }
+            } catch (_) {}
+
+            setTimeout(renderSavedInvoicesBlock, 60);
+            return result;
+        };
+    }
+
+    document.addEventListener("click", () => setTimeout(renderSavedInvoicesBlock, 80), true);
+    window.addEventListener("DOMContentLoaded", () => setTimeout(renderSavedInvoicesBlock, 120));
+    setTimeout(renderSavedInvoicesBlock, 250);
+})();
