@@ -561,8 +561,24 @@
       updatePreview();
       document.getElementById("fv2PrintLabelBtn").onclick = () => alert("Ярлык ёмкости отправлен на принтер ярлыков.");
     }
+  
+    const backBtn = document.getElementById("fv2BackFromPrint");
+    if (backBtn) {
+      const cleanBtn = backBtn.cloneNode(true);
+      backBtn.replaceWith(cleanBtn);
+      cleanBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAll();
+        const menuRow = Array.from(document.querySelectorAll(".fv2-active-item, li, a, button, div")).find(
+          (el) => el.offsetParent !== null &&
+                  el.children.length <= 4 &&
+                  (el.textContent || "").trim().startsWith("Создание накладных для отправки")
+        );
+        if (menuRow) menuRow.click();
+      });
+    }
   }
-
   function openReprintModal() {
     const modal = document.getElementById("fv2ReprintModal");
     const reasons = ["Замятие бумаги", "Дефект отпечатка", "Документ не распечатался", "Другая причина"];
