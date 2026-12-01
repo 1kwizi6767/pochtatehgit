@@ -1313,19 +1313,51 @@ window.openNewClientFromChat = function () {
     }
 
     function showPrintToast(message) {
-        let toast = document.getElementById("armPrintToast");
-        if (!toast) {
-            toast = document.createElement("div");
-            toast.id = "armPrintToast";
-            toast.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:999999;background:#111827;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:0 10px 25px rgba(0,0,0,0.2);transition:opacity 0.25s ease;";
-            document.body.appendChild(toast);
+        let container = document.getElementById("armPrintToastContainer");
+        if (!container) {
+            container = document.createElement("div");
+            container.id = "armPrintToastContainer";
+            container.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:999999;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;max-width:360px;";
+            document.body.appendChild(container);
         }
-        toast.textContent = message;
-        toast.style.opacity = "1";
-        clearTimeout(window.__armPrintToastTimer);
-        window.__armPrintToastTimer = setTimeout(() => {
-            if (toast) toast.style.opacity = "0";
-        }, 2800);
+
+        while (container.children.length >= 5) {
+            container.removeChild(container.firstElementChild);
+        }
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+        const item = document.createElement("div");
+        item.style.cssText = "background:#111827;color:#fff;padding:11px 16px;border-radius:10px;font-size:13.5px;font-weight:500;line-height:1.35;box-shadow:0 10px 25px rgba(0,0,0,0.22);border-left:4px solid #22c55e;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(10px);transition:opacity 0.22s ease,transform 0.22s ease;pointer-events:auto;";
+
+        const icon = document.createElement("span");
+        icon.textContent = "✓";
+        icon.style.cssText = "color:#4ade80;font-weight:700;font-size:15px;flex-shrink:0;";
+
+        const text = document.createElement("span");
+        text.textContent = message;
+
+        const time = document.createElement("span");
+        time.textContent = timeStr;
+        time.style.cssText = "color:#9ca3af;font-size:12px;margin-left:4px;flex-shrink:0;";
+
+        item.appendChild(icon);
+        item.appendChild(text);
+        item.appendChild(time);
+        container.appendChild(item);
+
+        requestAnimationFrame(() => {
+            item.style.opacity = "1";
+            item.style.transform = "translateY(0)";
+        });
+
+        setTimeout(() => {
+            item.style.opacity = "0";
+            item.style.transform = "translateY(-4px)";
+            setTimeout(() => item.remove(), 240);
+        }, 3200);
     }
 
     function markInvoicePrinted(invoiceId) {
@@ -1515,5 +1547,27 @@ window.openNewClientFromChat = function () {
         syncPrintStatusUI();
         mountReprintButtons();
     }, 100);
+})();
+
+/* --- Ellipsis for search input placeholder (non-destructive addon) --- */
+(function () {
+    if (window.__armSearchEllipsisCss) return;
+    window.__armSearchEllipsisCss = true;
+
+    const style = document.createElement("style");
+    style.textContent = `
+        #armSavedInvoicesSearch {
+            text-overflow: ellipsis !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+            min-width: 0 !important;
+        }
+        #armSavedInvoicesSearch::placeholder {
+            text-overflow: ellipsis !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+        }
+    `;
+    document.head.appendChild(style);
 })();
 
