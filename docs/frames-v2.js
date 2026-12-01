@@ -148,7 +148,7 @@
       } else if (/Поиск и печать документов/i.test(matchedTxt)) {
         e.preventDefault();
         e.stopPropagation();
-        state.printTab = /ярлыки/i.test(matchedTxt) ? "label" : "f23";
+        state.printTab = "label";
         openScreen("print");
       }
     }, true);
