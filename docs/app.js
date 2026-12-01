@@ -657,10 +657,23 @@ window.openNewClientFromChat = function () {
         win.document.close();
     }
 
+    function isPrintDocumentsScreen() {
+        const txt = (document.body && document.body.innerText) || "";
+        return /Печать документов/i.test(txt) && /Накладная ф\. 23а|Ярлык ёмкости|Настройки печати/i.test(txt);
+    }
+
     function renderSavedInvoicesBlock() {
-        const destInput = document.getElementById("invoice-destination");
+        const existingBox = document.getElementById("armSavedInvoicesBox");
+        if (!isPrintDocumentsScreen()) {
+            if (existingBox) existingBox.remove();
+            return;
+        }
+
+        const anchor = Array.from(document.querySelectorAll("h1, h2, h3, button, a, div, span")).find(
+            (el) => /^(Накладная ф\. 23а|Ярлык ёмкости|Печать документов)$/i.test((el.textContent || "").trim())
+        );
         const host =
-            (destInput && (destInput.closest(".card, .panel, .box, section, main, .content") || destInput.parentElement?.parentElement)) ||
+            (anchor && (anchor.closest(".card, .panel, .box, section, main, .content") || anchor.parentElement?.parentElement)) ||
             document.querySelector("main, .content, #app") ||
             document.body;
         if (!host) return;
