@@ -78,28 +78,35 @@
     modal.className = "fv2-modal-bg";
     document.body.appendChild(modal);
 
-    const bar = document.createElement("div");
-    bar.className = "fv2-quickbar";
-    bar.innerHTML = `
-      <button type="button" class="fv2-btn fv2-btn-blue" id="fv2OpenBagBtn">Создание ёмкости</button>
-      <button type="button" class="fv2-btn fv2-btn-soft" id="fv2OpenPrintBtn">Печать документов</button>
-    `;
-    document.body.appendChild(bar);
-
-    document.getElementById("fv2OpenBagBtn").onclick = () => openScreen("bag");
-    document.getElementById("fv2OpenPrintBtn").onclick = () => openScreen("print");
-
-    // Перехват кликов по существующим карточкам «Формирование ёмкостей» и «Печать документов»
+    // Перехват кликов по пунктам меню в «Исходящей почте»
     document.addEventListener("click", (e) => {
-      if (e.target.closest("#fv2Overlay, #fv2ReprintModal, .fv2-quickbar")) return;
-      const card = e.target.closest("button, a, .card, .op-card, [data-action]");
-      if (!card) return;
-      const txt = (card.textContent || "").trim();
-      if (/Формирование ёмкост|Создание ёмкост/i.test(txt)) {
+      if (e.target.closest("#fv2Overlay, #fv2ReprintModal")) return;
+      let el = e.target;
+      let matchedTxt = "";
+      for (let i = 0; i < 6 && el && el !== document.body; i++, el = el.parentElement) {
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (txt.length > 0 && txt.length < 140) {
+          if (/Создание ёмкост|Формирование ёмкост|Создание накладных для отправки|Поиск и печать документов/i.test(txt)) {
+            matchedTxt = txt;
+            break;
+          }
+        }
+      }
+      if (!matchedTxt) return;
+
+      if (/Создание ёмкост|Формирование ёмкост/i.test(matchedTxt)) {
         e.preventDefault();
+        e.stopPropagation();
         openScreen("bag");
-      } else if (/Печать документ/i.test(txt)) {
+      } else if (/Создание накладных для отправки/i.test(matchedTxt)) {
         e.preventDefault();
+        e.stopPropagation();
+        state.printTab = "f23";
+        openScreen("print");
+      } else if (/Поиск и печать документов/i.test(matchedTxt)) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.printTab = /ярлыки/i.test(matchedTxt) ? "label" : "f23";
         openScreen("print");
       }
     }, true);
