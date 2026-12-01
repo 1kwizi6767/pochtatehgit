@@ -1053,3 +1053,63 @@ window.openNewClientFromChat = function () {
     setInterval(syncInvoicePreview, 500);
     setTimeout(syncInvoicePreview, 200);
 })();
+
+/* --- Clear saved invoices button (non-destructive addon) --- */
+(function () {
+    if (window.__armClearInvoicesBtnLoaded) return;
+    window.__armClearInvoicesBtnLoaded = true;
+
+    function clearAllInvoices() {
+        if (!confirm("Очистить все созданные накладные?")) return;
+
+        try {
+            if (typeof getDB === "function" && typeof saveDB === "function") {
+                const db = getDB();
+                if (db && Array.isArray(db.invoices)) {
+                    db.invoices = [];
+                    saveDB(db);
+                }
+            }
+        } catch (_) {}
+
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key) continue;
+                const parsed = JSON.parse(localStorage.getItem(key) || "null");
+                if (parsed && Array.isArray(parsed.invoices)) {
+                    parsed.invoices = [];
+                    localStorage.setItem(key, JSON.stringify(parsed));
+                }
+            }
+        } catch (_) {}
+
+        const searchInput = document.getElementById("armSavedInvoicesSearch");
+        if (searchInput) {
+            searchInput.value = "";
+            searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+    }
+
+    function mountClearButton() {
+        const box = document.getElementById("armSavedInvoicesBox");
+        if (!box || document.getElementById("armClearInvoicesBtn")) return;
+
+        const searchInput = box.querySelector("#armSavedInvoicesSearch");
+        if (!searchInput || !searchInput.parentElement) return;
+
+        const btn = document.createElement("button");
+        btn.id = "armClearInvoicesBtn";
+        btn.type = "button";
+        btn.textContent = "Очистить накладные";
+        btn.style.cssText = "padding:8px 12px;cursor:pointer;border:1px solid #ef4444;border-radius:6px;background:#fef2f2;color:#b91c1c;font-size:13px;font-weight:500;";
+        btn.addEventListener("click", clearAllInvoices);
+
+        searchInput.parentElement.appendChild(btn);
+    }
+
+    setInterval(mountClearButton, 300);
+    document.addEventListener("click", () => setTimeout(mountClearButton, 80), true);
+    setTimeout(mountClearButton, 200);
+})();
+
