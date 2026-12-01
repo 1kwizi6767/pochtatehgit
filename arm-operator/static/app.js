@@ -992,6 +992,7 @@ window.openNewClientFromChat = function () {
         const containerCode = firstItem.barcode || inv.container_barcode || inv.invoice_id || "—";
         const containerType = firstItem.type || inv.container_type || "Ёмкость";
         const placesCount = inv.places_count ?? items.length ?? 0;
+        const attachmentsCount = items.length || placesCount;
         const totalWeightGrams = inv.total_weight_g ?? items.reduce((s, x) => s + (Number(x.weight_g) || 0), 0);
         const kgText = formatKgFromGrams(totalWeightGrams);
         const destination = inv.destination || "—";
@@ -1004,48 +1005,32 @@ window.openNewClientFromChat = function () {
             if (n.nodeValue && n.nodeValue.trim()) textNodes.push(n);
         }
 
-            const attachmentsCount = items.length || placesCount;
+        for (let i = 0; i < textNodes.length; i++) {
+            const node = textNodes[i];
+            const trimmed = node.nodeValue.trim();
 
-            for (let i = 0; i < textNodes.length; i++) {
-                const node = textNodes[i];
-                const val = node.nodeValue;
-                const trimmed = val.trim();
-
-                if (/Накладная\s*№/i.test(trimmed)) {
-                    node.nodeValue = `Накладная № ${shortNum}`;
-                } else if (/В\s*адрес\s*:/i.test(trimmed)) {
-                    node.nodeValue = `В адрес: ${destination}`;
-                } else if (/Составлена\s*:/i.test(trimmed)) {
-                    node.nodeValue = `Составлена: ${createdAt}`;
-                } else if (/^\d{10,}$/.test(trimmed)) {
-                    node.nodeValue = String(containerCode);
-                } else if (/^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(trimmed)) {
-                    node.nodeValue = String(containerType);
-                } else if (/^\d+$/.test(trimmed)) {
-                    const prevTrimmed = (textNodes[i - 1]?.nodeValue || "").trim();
-                    const prevPrevTrimmed = (textNodes[i - 2]?.nodeValue || "").trim();
-                    if (
-                        /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevTrimmed) ||
-                        /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevPrevTrimmed)
-                    ) {
-                        node.nodeValue = String(attachmentsCount);
-                    }
-                } else if (/^\d+[.,]\d{3}$/.test(trimmed)) {
-                    node.nodeValue = kgText;
-                } else if (/Итого\s*:/i.test(trimmed)) {
-                    node.nodeValue = `Итого: ${placesCount} мест · Масса ${kgText} кг`;
-                }
-            } else if (/В\s*адрес\s*:/i.test(val)) {
+            if (/Накладная\s*№/i.test(trimmed)) {
+                node.nodeValue = `Накладная № ${shortNum}`;
+            } else if (/В\s*адрес\s*:/i.test(trimmed)) {
                 node.nodeValue = `В адрес: ${destination}`;
-            } else if (/Составлена\s*:/i.test(val)) {
+            } else if (/Составлена\s*:/i.test(trimmed)) {
                 node.nodeValue = `Составлена: ${createdAt}`;
-            } else if (/^\d{10,}$/.test(val.trim())) {
+            } else if (/^\d{10,}$/.test(trimmed)) {
                 node.nodeValue = String(containerCode);
-            } else if (/^Мешок$/i.test(val.trim())) {
+            } else if (/^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(trimmed)) {
                 node.nodeValue = String(containerType);
-            } else if (/^\d+[.,]\d{3}$/.test(val.trim())) {
+            } else if (/^\d+$/.test(trimmed)) {
+                const prevTrimmed = (textNodes[i - 1]?.nodeValue || "").trim();
+                const prevPrevTrimmed = (textNodes[i - 2]?.nodeValue || "").trim();
+                if (
+                    /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevTrimmed) ||
+                    /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevPrevTrimmed)
+                ) {
+                    node.nodeValue = String(attachmentsCount);
+                }
+            } else if (/^\d+[.,]\d{3}$/.test(trimmed)) {
                 node.nodeValue = kgText;
-            } else if (/Итого\s*:/i.test(val)) {
+            } else if (/Итого\s*:/i.test(trimmed)) {
                 node.nodeValue = `Итого: ${placesCount} мест · Масса ${kgText} кг`;
             }
         }
@@ -1068,4 +1053,3 @@ window.openNewClientFromChat = function () {
     setInterval(syncInvoicePreview, 500);
     setTimeout(syncInvoicePreview, 200);
 })();
-
