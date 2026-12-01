@@ -1255,8 +1255,10 @@ window.openNewClientFromChat = function () {
 
 /* --- Real print status tracking & Reprint button in saved invoices list --- */
 (function () {
-    if (window.__armPrintStatusAndReprintV2) return;
-    window.__armPrintStatusAndReprintV2 = true;
+    if (window.__armPrintStatusAndReprintV3) return;
+    window.__armPrintStatusAndReprintV3 = true;
+
+    let allowNativeReprintModal = false;
 
     function getDbKey() {
         return (typeof DB_KEY === "string" && DB_KEY) ? DB_KEY : "pochtatech_db_v1";
@@ -1307,6 +1309,22 @@ window.openNewClientFromChat = function () {
         return list[list.length - 1];
     }
 
+    function showPrintToast(message) {
+        let toast = document.getElementById("armPrintToast");
+        if (!toast) {
+            toast = document.createElement("div");
+            toast.id = "armPrintToast";
+            toast.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:999999;background:#111827;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:0 10px 25px rgba(0,0,0,0.2);transition:opacity 0.25s ease;";
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.style.opacity = "1";
+        clearTimeout(window.__armPrintToastTimer);
+        window.__armPrintToastTimer = setTimeout(() => {
+            if (toast) toast.style.opacity = "0";
+        }, 2800);
+    }
+
     function markInvoicePrinted(invoiceId) {
         const db = readDb();
         const inv = invoiceId
@@ -1323,41 +1341,32 @@ window.openNewClientFromChat = function () {
         return inv;
     }
 
-    function openReprintWindow(inv) {
-        const items = Array.isArray(inv.items) ? inv.items : [];
-        const rowsHtml = items.length
-            ? items.map((it, idx) =>
-                `<tr><td>${idx + 1}</td><td>${it.barcode || "—"}</td><td>${it.type || "—"}</td><td>${it.weight_g || 0} г</td></tr>`
-            ).join("")
-            : `<tr><td colspan="4">Всего мест: ${inv.places_count || 0}, общая масса: ${inv.total_weight_g || 0} г</td></tr>`;
+    function findMainPrintButton() {
+        const btns = Array.from(document.querySelectorAll("button, a"));
+        return btns.find(b => {
+            if (b.closest("#fv2ReprintModal")) return false;
+            const txt = (b.textContent || "").replace(/\s+/g, " ").trim();
+            return /^Печать$/i.test(txt);
+        }) || null;
+    }
 
-        const win = window.open("", "_blank");
-        if (!win) {
-            window.print();
+    function openReprintModalForInvoice(inv) {
+        window.__armSelectedInvoiceId = inv.invoice_id || inv.id || null;
+        syncPrintStatusUI();
+
+        const mainPrintBtn = findMainPrintButton();
+        if (mainPrintBtn) {
+            allowNativeReprintModal = true;
+            mainPrintBtn.click();
+            setTimeout(() => { allowNativeReprintModal = false; }, 100);
             return;
         }
-        win.document.write(`
-            <!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Повторная печать — ${inv.invoice_id}</title>
-            <style>
-                body{font-family:Arial,sans-serif;padding:32px;color:#111}
-                table{width:100%;border-collapse:collapse;margin-top:12px}
-                th,td{border:1px solid #333;padding:8px 10px;text-align:left;font-size:13px}
-                th{background:#f0f3f7}
-                .sign{margin-top:40px;display:flex;justify-content:space-between;font-size:14px}
-                @media print{.no-print{display:none}}
-            </style></head><body>
-                <div class="no-print" style="margin-bottom:16px">
-                    <button onclick="window.print()" style="padding:8px 16px;cursor:pointer">Печать / Сохранить в PDF</button>
-                </div>
-                <h2>НАКЛАДНАЯ ф.23 № ${inv.invoice_id} (Печать #${inv.print_count || 1})</h2>
-                <p><strong>Дата создания:</strong> ${inv.created_at || "—"}<br>
-                <strong>Направление:</strong> ${inv.destination || "—"}<br>
-                <strong>Всего мест:</strong> ${inv.places_count || items.length || 0} · <strong>Общая масса:</strong> ${inv.total_weight_g || 0} г</p>
-                <table><thead><tr><th>№</th><th>ШПИ</th><th>Вид</th><th>Масса</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-                <div class="sign"><div>Сдал (оператор ОПС): ___________________</div><div>Принял (водитель): ___________________</div></div>
-            </body></html>
-        `);
-        win.document.close();
+
+        const modal = document.getElementById("fv2ReprintModal");
+        if (modal) {
+            modal.style.display = "flex";
+            modal.classList.add("open", "active");
+        }
     }
 
     function syncPrintStatusUI() {
@@ -1383,12 +1392,10 @@ window.openNewClientFromChat = function () {
                     node.nodeValue = targetText;
                 }
 
-                // Ищем соседний блок с датой печати и скрываем его, если count === 0
                 const parent = node.parentElement;
-                const container = parent && parent.parentElement ? parent.parentElement : parent;
-                if (container) {
+                if (parent && parent.nextElementSibling) {
                     const nextEl = parent.nextElementSibling;
-                    if (nextEl && (/\d{2}\.\d{2}\.\d{4}/.test(nextEl.textContent) || nextEl.dataset.armPrintDate === "1")) {
+                    if (/\d{2}\.\d{2}\.\d{4}/.test(nextEl.textContent) || nextEl.dataset.armPrintDate === "1") {
                         nextEl.dataset.armPrintDate = "1";
                         nextEl.textContent = count > 0 ? printedAt : "";
                     }
@@ -1402,7 +1409,6 @@ window.openNewClientFromChat = function () {
             }
         }
 
-        // Обновляем ранее помеченные элементы с датой печати
         document.querySelectorAll('[data-arm-print-date="1"]').forEach(el => {
             el.textContent = count > 0 ? printedAt : "";
         });
@@ -1429,9 +1435,7 @@ window.openNewClientFromChat = function () {
                 btn.addEventListener("click", (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    window.__armSelectedInvoiceId = inv.invoice_id || inv.id || null;
-                    const updated = markInvoicePrinted(inv.invoice_id || inv.id);
-                    openReprintWindow(updated || inv);
+                    openReprintModalForInvoice(inv);
                 });
 
                 const existingActionBtn = card.querySelector("button");
@@ -1448,12 +1452,30 @@ window.openNewClientFromChat = function () {
         const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
         if (btn) {
             const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
-            if (/^Печать$/i.test(label)) {
+
+            // 1. Обычная кнопка «Печать» — без модалки, просто отмечаем и пишем «Накладная распечатана»
+            if (/^Печать$/i.test(label) && !btn.closest("#fv2ReprintModal")) {
+                if (!allowNativeReprintModal) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof e.stopImmediatePropagation === "function") {
+                        e.stopImmediatePropagation();
+                    }
+                    const inv = markInvoicePrinted(window.__armSelectedInvoiceId || null);
+                    showPrintToast(inv ? `Накладная ${inv.invoice_id} распечатана` : "Накладная распечатана");
+                    return;
+                }
+            }
+
+            // 2. Кнопка «Напечатать повторно» внутри модалки повторной печати
+            if (/^Напечатать\s+повторно$/i.test(label)) {
                 setTimeout(() => {
-                    markInvoicePrinted(window.__armSelectedInvoiceId || null);
+                    const inv = markInvoicePrinted(window.__armSelectedInvoiceId || null);
+                    showPrintToast(inv ? `Накладная ${inv.invoice_id} повторно распечатана` : "Накладная повторно распечатана");
                 }, 40);
             }
         }
+
         setTimeout(() => {
             syncPrintStatusUI();
             mountReprintButtons();
