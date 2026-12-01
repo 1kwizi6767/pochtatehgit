@@ -1439,7 +1439,7 @@ window.openNewClientFromChat = function () {
                     btn.type = "button";
                     btn.className = "arm-reprint-btn";
                     btn.textContent = "Повторная печать";
-                    btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
+                    btn.style.cssText = "padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;white-space:nowrap;";
                     btn.addEventListener("click", (e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -1448,7 +1448,12 @@ window.openNewClientFromChat = function () {
 
                     const existingActionBtn = card.querySelector("button");
                     if (existingActionBtn && existingActionBtn.parentElement) {
-                        existingActionBtn.parentElement.appendChild(btn);
+                        const wrapper = document.createElement("div");
+                        wrapper.className = "arm-card-actions";
+                        wrapper.style.cssText = "display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto;";
+                        existingActionBtn.parentElement.insertBefore(wrapper, existingActionBtn);
+                        wrapper.appendChild(btn);
+                        wrapper.appendChild(existingActionBtn);
                     } else {
                         card.appendChild(btn);
                     }
