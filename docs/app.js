@@ -933,3 +933,112 @@ window.openNewClientFromChat = function () {
     }, true);
 })();
 
+/* --- Dynamic invoice preview binding (non-destructive addon) --- */
+(function () {
+    if (window.__armDynamicInvoicePreview) return;
+    window.__armDynamicInvoicePreview = true;
+
+    let selectedInvoiceId = null;
+
+    function getInvoicesList() {
+        try {
+            if (typeof getDB === "function") {
+                const db = getDB();
+                if (db && Array.isArray(db.invoices) && db.invoices.length) return db.invoices;
+            }
+        } catch (_) {}
+        try {
+            const raw = localStorage.getItem(typeof DB_KEY === "string" && DB_KEY ? DB_KEY : "pochtatech_db_v1");
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && Array.isArray(parsed.invoices)) return parsed.invoices;
+        } catch (_) {}
+        return [];
+    }
+
+    function getActiveInvoice() {
+        const list = getInvoicesList();
+        if (!list.length) return null;
+        if (selectedInvoiceId) {
+            const found = list.find(x => String(x.invoice_id || x.id) === String(selectedInvoiceId));
+            if (found) return found;
+        }
+        return list[list.length - 1];
+    }
+
+    function formatKgFromGrams(grams) {
+        const g = Number(grams) || 0;
+        return (g / 1000).toFixed(3).replace(".", ",");
+    }
+
+    function findPreviewContainer() {
+        const candidates = Array.from(document.querySelectorAll("div, section, article, aside"));
+        return candidates.find(el => {
+            const t = (el.innerText || "").trim();
+            return /Накладная\s*№/i.test(t) && /Ф\.\s*23а/i.test(t) && t.length < 1500;
+        }) || null;
+    }
+
+    function syncInvoicePreview() {
+        const inv = getActiveInvoice();
+        if (!inv) return;
+
+        const container = findPreviewContainer();
+        if (!container) return;
+
+        const invNumMatch = String(inv.invoice_id || "").match(/(\d+)$/);
+        const shortNum = invNumMatch ? invNumMatch[1] : (inv.invoice_id || "001");
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const firstItem = items[0] || {};
+        const containerCode = firstItem.barcode || inv.container_barcode || inv.invoice_id || "—";
+        const containerType = firstItem.type || inv.container_type || "Ёмкость";
+        const placesCount = inv.places_count ?? items.length ?? 0;
+        const totalWeightGrams = inv.total_weight_g ?? items.reduce((s, x) => s + (Number(x.weight_g) || 0), 0);
+        const kgText = formatKgFromGrams(totalWeightGrams);
+        const destination = inv.destination || "—";
+        const createdAt = inv.created_at || "—";
+
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        const textNodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+            if (n.nodeValue && n.nodeValue.trim()) textNodes.push(n);
+        }
+
+        for (const node of textNodes) {
+            const val = node.nodeValue;
+            if (/Накладная\s*№\s*\S+/i.test(val)) {
+                node.nodeValue = val.replace(/Накладная\s*№\s*\S+/i, `Накладная № ${shortNum}`);
+            } else if (/В\s*адрес\s*:/i.test(val)) {
+                node.nodeValue = `В адрес: ${destination}`;
+            } else if (/Составлена\s*:/i.test(val)) {
+                node.nodeValue = `Составлена: ${createdAt}`;
+            } else if (/^\d{10,}$/.test(val.trim())) {
+                node.nodeValue = String(containerCode);
+            } else if (/^Мешок$/i.test(val.trim())) {
+                node.nodeValue = String(containerType);
+            } else if (/^\d+[.,]\d{3}$/.test(val.trim())) {
+                node.nodeValue = kgText;
+            } else if (/Итого\s*:/i.test(val)) {
+                node.nodeValue = `Итого: ${placesCount} мест · Масса ${kgText} кг`;
+            }
+        }
+    }
+
+    document.addEventListener("click", (e) => {
+        const card = e.target && e.target.closest ? e.target.closest("#armSavedInvoicesList > div") : null;
+        if (card && !e.target.closest("button")) {
+            const list = getInvoicesList().slice().reverse();
+            const idx = Array.from(card.parentElement.children).indexOf(card);
+            if (idx >= 0 && list[idx]) {
+                selectedInvoiceId = list[idx].invoice_id || list[idx].id || null;
+                syncInvoicePreview();
+            }
+        }
+        setTimeout(syncInvoicePreview, 80);
+        setTimeout(syncInvoicePreview, 250);
+    }, true);
+
+    setInterval(syncInvoicePreview, 500);
+    setTimeout(syncInvoicePreview, 200);
+})();
+
