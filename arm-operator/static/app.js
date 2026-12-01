@@ -607,20 +607,39 @@ window.openNewClientFromChat = function () {
     window.__armSavedInvoicesAddonLoaded = true;
 
     function readInvoicesSafe() {
+        const merged = [];
+        const seen = new Set();
+
+        function pushInvoices(arr) {
+            if (!Array.isArray(arr)) return;
+            for (const inv of arr) {
+                if (!inv || typeof inv !== "object") continue;
+                const keyId = String(inv.invoice_id || inv.id || JSON.stringify(inv));
+                if (seen.has(keyId)) continue;
+                seen.add(keyId);
+                merged.push(inv);
+            }
+        }
+
         try {
             if (typeof getDB === "function") {
                 const db = getDB();
-                if (db && Array.isArray(db.invoices)) return db.invoices;
+                if (db && Array.isArray(db.invoices)) pushInvoices(db.invoices);
             }
         } catch (_) {}
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            try {
+
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key) continue;
                 const parsed = JSON.parse(localStorage.getItem(key) || "null");
-                if (parsed && Array.isArray(parsed.invoices)) return parsed.invoices;
-            } catch (_) {}
-        }
-        return [];
+                if (parsed && Array.isArray(parsed.invoices)) {
+                    pushInvoices(parsed.invoices);
+                }
+            }
+        } catch (_) {}
+
+        return merged;
     }
 
     function openSavedInvoiceForm(inv) {
@@ -774,7 +793,16 @@ window.openNewClientFromChat = function () {
         };
     }
 
-    document.addEventListener("click", () => setTimeout(renderSavedInvoicesBlock, 80), true);
+    document.addEventListener("click", () => {
+        renderSavedInvoicesBlock();
+        setTimeout(renderSavedInvoicesBlock, 80);
+        setTimeout(renderSavedInvoicesBlock, 250);
+    }, true);
+    window.addEventListener("hashchange", renderSavedInvoicesBlock);
+    window.addEventListener("storage", renderSavedInvoicesBlock);
     window.addEventListener("DOMContentLoaded", () => setTimeout(renderSavedInvoicesBlock, 120));
+    setInterval(() => {
+        if (isPrintDocumentsScreen()) renderSavedInvoicesBlock();
+    }, 500);
     setTimeout(renderSavedInvoicesBlock, 250);
 })();
