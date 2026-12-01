@@ -1255,8 +1255,8 @@ window.openNewClientFromChat = function () {
 
 /* --- Real print status tracking & Reprint button in saved invoices list --- */
 (function () {
-    if (window.__armPrintStatusAndReprintLoaded) return;
-    window.__armPrintStatusAndReprintLoaded = true;
+    if (window.__armPrintStatusAndReprintV2) return;
+    window.__armPrintStatusAndReprintV2 = true;
 
     function getDbKey() {
         return (typeof DB_KEY === "string" && DB_KEY) ? DB_KEY : "pochtatech_db_v1";
@@ -1349,7 +1349,7 @@ window.openNewClientFromChat = function () {
                 <div class="no-print" style="margin-bottom:16px">
                     <button onclick="window.print()" style="padding:8px 16px;cursor:pointer">Печать / Сохранить в PDF</button>
                 </div>
-                <h2>НАКЛАДНАЯ ф.23 № ${inv.invoice_id} (Повторная печать #${inv.print_count || 1})</h2>
+                <h2>НАКЛАДНАЯ ф.23 № ${inv.invoice_id} (Печать #${inv.print_count || 1})</h2>
                 <p><strong>Дата создания:</strong> ${inv.created_at || "—"}<br>
                 <strong>Направление:</strong> ${inv.destination || "—"}<br>
                 <strong>Всего мест:</strong> ${inv.places_count || items.length || 0} · <strong>Общая масса:</strong> ${inv.total_weight_g || 0} г</p>
@@ -1363,28 +1363,49 @@ window.openNewClientFromChat = function () {
     function syncPrintStatusUI() {
         const db = readDb();
         const inv = getActiveInvoice(db);
+        const count = inv ? (Number(inv.print_count) || 0) : 0;
+        const printedAt = (inv && inv.last_printed_at) ? inv.last_printed_at : "";
 
-        const statusEls = Array.from(document.querySelectorAll("div, p, span")).filter(el => {
-            if (el.children.length > 0) return false;
-            const t = (el.textContent || "").trim();
-            return /^Уже\s+напечатано\s*:/i.test(t) || /^Ещё\s+не\s+напечатано$/i.test(t);
-        });
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+            if (n.nodeValue && n.nodeValue.trim()) nodes.push(n);
+        }
 
-        for (const el of statusEls) {
-            const count = inv ? (Number(inv.print_count) || 0) : 0;
-            const printedAt = inv && inv.last_printed_at ? inv.last_printed_at : "";
+        for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+            const val = node.nodeValue.trim();
 
-            el.textContent = count > 0 ? `Уже напечатано: ${count}` : "Ещё не напечатано";
+            if (/^(Уже\s+напечатано\s*:\s*\d*|Ещё\s+не\s+напечатано)$/i.test(val)) {
+                const targetText = `Уже напечатано: ${count}`;
+                if (node.nodeValue.trim() !== targetText) {
+                    node.nodeValue = targetText;
+                }
 
-            const dateEl = el.nextElementSibling;
-            if (dateEl && dateEl.children.length === 0) {
-                const dtText = (dateEl.textContent || "").trim();
-                if (/\d{2}\.\d{2}\.\d{4}/.test(dtText) || dtText === "" || dateEl.dataset.armPrintDate === "1") {
-                    dateEl.dataset.armPrintDate = "1";
-                    dateEl.textContent = count > 0 ? printedAt : "";
+                // Ищем соседний блок с датой печати и скрываем его, если count === 0
+                const parent = node.parentElement;
+                const container = parent && parent.parentElement ? parent.parentElement : parent;
+                if (container) {
+                    const nextEl = parent.nextElementSibling;
+                    if (nextEl && (/\d{2}\.\d{2}\.\d{4}/.test(nextEl.textContent) || nextEl.dataset.armPrintDate === "1")) {
+                        nextEl.dataset.armPrintDate = "1";
+                        nextEl.textContent = count > 0 ? printedAt : "";
+                    }
+                }
+                const nextTextNode = nodes[i + 1];
+                if (nextTextNode && /\d{2}\.\d{2}\.\d{4}\s*[·,]?\s*\d{2}:\d{2}/.test(nextTextNode.nodeValue)) {
+                    const el = nextTextNode.parentElement;
+                    if (el) el.dataset.armPrintDate = "1";
+                    nextTextNode.nodeValue = count > 0 ? printedAt : "";
                 }
             }
         }
+
+        // Обновляем ранее помеченные элементы с датой печати
+        document.querySelectorAll('[data-arm-print-date="1"]').forEach(el => {
+            el.textContent = count > 0 ? printedAt : "";
+        });
     }
 
     function mountReprintButtons() {
@@ -1399,33 +1420,26 @@ window.openNewClientFromChat = function () {
             const inv = reversed[idx];
             if (!inv) return;
 
-            const existingBtn = card.querySelector(".arm-reprint-btn");
-            const count = Number(inv.print_count) || 0;
+            if (!card.querySelector(".arm-reprint-btn")) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "arm-reprint-btn";
+                btn.textContent = "Повторная печать";
+                btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
+                btn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    window.__armSelectedInvoiceId = inv.invoice_id || inv.id || null;
+                    const updated = markInvoicePrinted(inv.invoice_id || inv.id);
+                    openReprintWindow(updated || inv);
+                });
 
-            if (count > 0) {
-                if (!existingBtn) {
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "arm-reprint-btn";
-                    btn.textContent = "Повторная печать";
-                    btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
-                    btn.addEventListener("click", (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        window.__armSelectedInvoiceId = inv.invoice_id || inv.id || null;
-                        const updated = markInvoicePrinted(inv.invoice_id || inv.id);
-                        openReprintWindow(updated || inv);
-                    });
-
-                    const existingActionBtn = card.querySelector("button");
-                    if (existingActionBtn && existingActionBtn.parentElement) {
-                        existingActionBtn.parentElement.appendChild(btn);
-                    } else {
-                        card.appendChild(btn);
-                    }
+                const existingActionBtn = card.querySelector("button");
+                if (existingActionBtn && existingActionBtn.parentElement) {
+                    existingActionBtn.parentElement.appendChild(btn);
+                } else {
+                    card.appendChild(btn);
                 }
-            } else if (existingBtn) {
-                existingBtn.remove();
             }
         });
     }
@@ -1449,11 +1463,11 @@ window.openNewClientFromChat = function () {
     setInterval(() => {
         syncPrintStatusUI();
         mountReprintButtons();
-    }, 500);
+    }, 350);
 
     setTimeout(() => {
         syncPrintStatusUI();
         mountReprintButtons();
-    }, 200);
+    }, 150);
 })();
 
