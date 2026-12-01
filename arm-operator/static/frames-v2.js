@@ -98,6 +98,13 @@
     });
   }
 
+
+  function startMenuObserver() {
+    startMenuObserver();
+    const obs = new MutationObserver(() => markActiveMenuItems());
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
   function ensureRoot() {
     if (document.getElementById("fv2Overlay")) return;
     const overlay = document.createElement("div");
