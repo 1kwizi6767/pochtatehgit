@@ -1253,3 +1253,207 @@ window.openNewClientFromChat = function () {
     setTimeout(syncLabelTab, 200);
 })();
 
+/* --- Real print status tracking & Reprint button in saved invoices list --- */
+(function () {
+    if (window.__armPrintStatusAndReprintLoaded) return;
+    window.__armPrintStatusAndReprintLoaded = true;
+
+    function getDbKey() {
+        return (typeof DB_KEY === "string" && DB_KEY) ? DB_KEY : "pochtatech_db_v1";
+    }
+
+    function readDb() {
+        try {
+            if (typeof getDB === "function") {
+                const db = getDB();
+                if (db && Array.isArray(db.invoices)) return db;
+            }
+        } catch (_) {}
+        try {
+            const raw = localStorage.getItem(getDbKey());
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.invoices)) return parsed;
+            }
+        } catch (_) {}
+        return { shipments: [], containers: [], container_items: [], invoices: [] };
+    }
+
+    function writeDb(db) {
+        try {
+            if (typeof saveDB === "function") {
+                saveDB(db);
+                return;
+            }
+        } catch (_) {}
+        try {
+            localStorage.setItem(getDbKey(), JSON.stringify(db));
+        } catch (_) {}
+    }
+
+    function formatPrintTimestamp() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} · ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function getActiveInvoice(db) {
+        const list = Array.isArray(db.invoices) ? db.invoices : [];
+        if (!list.length) return null;
+        if (window.__armSelectedInvoiceId) {
+            const found = list.find(x => String(x.invoice_id || x.id) === String(window.__armSelectedInvoiceId));
+            if (found) return found;
+        }
+        return list[list.length - 1];
+    }
+
+    function markInvoicePrinted(invoiceId) {
+        const db = readDb();
+        const inv = invoiceId
+            ? db.invoices.find(x => String(x.invoice_id || x.id) === String(invoiceId))
+            : getActiveInvoice(db);
+        if (!inv) return null;
+
+        inv.print_count = (Number(inv.print_count) || 0) + 1;
+        inv.last_printed_at = formatPrintTimestamp();
+        writeDb(db);
+
+        syncPrintStatusUI();
+        mountReprintButtons();
+        return inv;
+    }
+
+    function openReprintWindow(inv) {
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const rowsHtml = items.length
+            ? items.map((it, idx) =>
+                `<tr><td>${idx + 1}</td><td>${it.barcode || "—"}</td><td>${it.type || "—"}</td><td>${it.weight_g || 0} г</td></tr>`
+            ).join("")
+            : `<tr><td colspan="4">Всего мест: ${inv.places_count || 0}, общая масса: ${inv.total_weight_g || 0} г</td></tr>`;
+
+        const win = window.open("", "_blank");
+        if (!win) {
+            window.print();
+            return;
+        }
+        win.document.write(`
+            <!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Повторная печать — ${inv.invoice_id}</title>
+            <style>
+                body{font-family:Arial,sans-serif;padding:32px;color:#111}
+                table{width:100%;border-collapse:collapse;margin-top:12px}
+                th,td{border:1px solid #333;padding:8px 10px;text-align:left;font-size:13px}
+                th{background:#f0f3f7}
+                .sign{margin-top:40px;display:flex;justify-content:space-between;font-size:14px}
+                @media print{.no-print{display:none}}
+            </style></head><body>
+                <div class="no-print" style="margin-bottom:16px">
+                    <button onclick="window.print()" style="padding:8px 16px;cursor:pointer">Печать / Сохранить в PDF</button>
+                </div>
+                <h2>НАКЛАДНАЯ ф.23 № ${inv.invoice_id} (Повторная печать #${inv.print_count || 1})</h2>
+                <p><strong>Дата создания:</strong> ${inv.created_at || "—"}<br>
+                <strong>Направление:</strong> ${inv.destination || "—"}<br>
+                <strong>Всего мест:</strong> ${inv.places_count || items.length || 0} · <strong>Общая масса:</strong> ${inv.total_weight_g || 0} г</p>
+                <table><thead><tr><th>№</th><th>ШПИ</th><th>Вид</th><th>Масса</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+                <div class="sign"><div>Сдал (оператор ОПС): ___________________</div><div>Принял (водитель): ___________________</div></div>
+            </body></html>
+        `);
+        win.document.close();
+    }
+
+    function syncPrintStatusUI() {
+        const db = readDb();
+        const inv = getActiveInvoice(db);
+
+        const statusEls = Array.from(document.querySelectorAll("div, p, span")).filter(el => {
+            if (el.children.length > 0) return false;
+            const t = (el.textContent || "").trim();
+            return /^Уже\s+напечатано\s*:/i.test(t) || /^Ещё\s+не\s+напечатано$/i.test(t);
+        });
+
+        for (const el of statusEls) {
+            const count = inv ? (Number(inv.print_count) || 0) : 0;
+            const printedAt = inv && inv.last_printed_at ? inv.last_printed_at : "";
+
+            el.textContent = count > 0 ? `Уже напечатано: ${count}` : "Ещё не напечатано";
+
+            const dateEl = el.nextElementSibling;
+            if (dateEl && dateEl.children.length === 0) {
+                const dtText = (dateEl.textContent || "").trim();
+                if (/\d{2}\.\d{2}\.\d{4}/.test(dtText) || dtText === "" || dateEl.dataset.armPrintDate === "1") {
+                    dateEl.dataset.armPrintDate = "1";
+                    dateEl.textContent = count > 0 ? printedAt : "";
+                }
+            }
+        }
+    }
+
+    function mountReprintButtons() {
+        const listEl = document.getElementById("armSavedInvoicesList");
+        if (!listEl) return;
+
+        const db = readDb();
+        const reversed = (Array.isArray(db.invoices) ? db.invoices : []).slice().reverse();
+        const cards = Array.from(listEl.children);
+
+        cards.forEach((card, idx) => {
+            const inv = reversed[idx];
+            if (!inv) return;
+
+            const existingBtn = card.querySelector(".arm-reprint-btn");
+            const count = Number(inv.print_count) || 0;
+
+            if (count > 0) {
+                if (!existingBtn) {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "arm-reprint-btn";
+                    btn.textContent = "Повторная печать";
+                    btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
+                    btn.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        window.__armSelectedInvoiceId = inv.invoice_id || inv.id || null;
+                        const updated = markInvoicePrinted(inv.invoice_id || inv.id);
+                        openReprintWindow(updated || inv);
+                    });
+
+                    const existingActionBtn = card.querySelector("button");
+                    if (existingActionBtn && existingActionBtn.parentElement) {
+                        existingActionBtn.parentElement.appendChild(btn);
+                    } else {
+                        card.appendChild(btn);
+                    }
+                }
+            } else if (existingBtn) {
+                existingBtn.remove();
+            }
+        });
+    }
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
+        if (btn) {
+            const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
+            if (/^Печать$/i.test(label)) {
+                setTimeout(() => {
+                    markInvoicePrinted(window.__armSelectedInvoiceId || null);
+                }, 40);
+            }
+        }
+        setTimeout(() => {
+            syncPrintStatusUI();
+            mountReprintButtons();
+        }, 100);
+    }, true);
+
+    setInterval(() => {
+        syncPrintStatusUI();
+        mountReprintButtons();
+    }, 500);
+
+    setTimeout(() => {
+        syncPrintStatusUI();
+        mountReprintButtons();
+    }, 200);
+})();
+
