@@ -175,13 +175,13 @@
 
   function renderBagScreen() {
     const ov = document.getElementById("fv2Overlay");
+    const activeBag = state.bags.find(b => b.id === state.activeBagId) || state.bags[0];
     state.shipments.forEach(s => { if (s.bagId === undefined) s.bagId = state.bags[0].id; });
     const activeShipments = state.shipments.filter(s => s.bagId === activeBag.id);
     const totalWeight = activeShipments.reduce((s, x) => s + Number(x.weight || 0), 0);
     const okCount = activeShipments.filter(s => s.status === "ok").length;
     const warnCount = activeShipments.filter(s => s.status === "warn").length;
     const errCount = activeShipments.filter(s => s.status === "err").length;
-    const activeBag = state.bags.find(b => b.id === state.activeBagId) || state.bags[0];
     const pct = Math.min(100, Math.round((totalWeight / activeBag.maxWeight) * 100));
 
     ov.innerHTML = `
