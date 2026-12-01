@@ -1113,3 +1113,143 @@ window.openNewClientFromChat = function () {
     setTimeout(mountClearButton, 200);
 })();
 
+/* --- Dynamic container label ("Ярлык ёмкости") sync with active invoice --- */
+(function () {
+    if (window.__armDynamicLabelSync) return;
+    window.__armDynamicLabelSync = true;
+
+    function getInvoicesList() {
+        try {
+            if (typeof getDB === "function") {
+                const db = getDB();
+                if (db && Array.isArray(db.invoices) && db.invoices.length) return db.invoices;
+            }
+        } catch (_) {}
+        try {
+            const raw = localStorage.getItem(typeof DB_KEY === "string" && DB_KEY ? DB_KEY : "pochtatech_db_v1");
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && Array.isArray(parsed.invoices)) return parsed.invoices;
+        } catch (_) {}
+        return [];
+    }
+
+    function getActiveInvoice() {
+        const list = getInvoicesList();
+        if (!list.length) return null;
+        if (window.__armSelectedInvoiceId) {
+            const found = list.find(x => String(x.invoice_id || x.id) === String(window.__armSelectedInvoiceId));
+            if (found) return found;
+        }
+        return list[list.length - 1];
+    }
+
+    function parseDestination(dest) {
+        const clean = String(dest || "200980, АСЦ цех логистики").trim();
+        const m = clean.match(/^(\d{6})[\s,·-]+(.+)$/);
+        if (m) return { index: m[1], name: m[2].trim() };
+        return { index: "200980", name: clean };
+    }
+
+    function formatKg(grams) {
+        return ((Number(grams) || 0) / 1000).toFixed(3).replace(".", ",");
+    }
+
+    function setFieldByLabel(root, labelRegex, value) {
+        const els = Array.from(root.querySelectorAll("label, div, span"));
+        for (const el of els) {
+            if (el.children.length > 0) continue;
+            if (!labelRegex.test((el.textContent || "").trim())) continue;
+            const parent = el.parentElement;
+            if (!parent) continue;
+            const input = parent.querySelector("input, textarea, select");
+            if (input) {
+                if (document.activeElement !== input && input.value !== String(value)) {
+                    input.value = String(value);
+                }
+                return;
+            }
+            const next = el.nextElementSibling;
+            if (next && next.children.length === 0 && next.textContent !== String(value)) {
+                next.textContent = String(value);
+                return;
+            }
+        }
+    }
+
+    function syncLabelTab() {
+        const inv = getActiveInvoice();
+        if (!inv) return;
+
+        const bodyText = document.body.innerText || "";
+        if (!/Данные\s+ярлыка/i.test(bodyText)) return;
+
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const firstItem = items[0] || {};
+        const barcode = String(firstItem.barcode || inv.container_barcode || inv.invoice_id || "—");
+        const containerType = String(firstItem.type || inv.container_type || "Мешок");
+        const attachmentsCount = items.length || Number(inv.places_count) || 0;
+        const totalWeightGrams = inv.total_weight_g ?? items.reduce((s, x) => s + (Number(x.weight_g) || 0), 0);
+        const kgText = formatKg(totalWeightGrams);
+        const dest = parseDestination(inv.destination);
+        const destFormatted = `${dest.index} · ${dest.name}`;
+
+        // 1. Обновляем левую панель «Данные ярлыка»
+        setFieldByLabel(document, /^ШИ\s*ёмкости$/i, barcode);
+        setFieldByLabel(document, /^Направление$/i, destFormatted);
+        setFieldByLabel(document, /^Тип\s*ёмкости$/i, containerType);
+        setFieldByLabel(document, /^Вложений$/i, attachmentsCount);
+        setFieldByLabel(document, /^Масса,\s*кг$/i, kgText);
+
+        // 2. Обновляем правый блок «Предпросмотр» ярлыка
+        const preview = Array.from(document.querySelectorAll("div, section, article, aside")).find(el => {
+            const t = (el.innerText || "").trim();
+            return /Почта\s+России/i.test(t) && /вложени/i.test(t) && t.length < 600;
+        });
+        if (!preview) return;
+
+        const walker = document.createTreeWalker(preview, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+            if (n.nodeValue && n.nodeValue.trim()) nodes.push(n);
+        }
+
+        for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+            const trimmed = node.nodeValue.trim();
+
+            if (/^\d{6}$/.test(trimmed)) {
+                node.nodeValue = dest.index;
+                if (nodes[i + 1] && !/^Из:/i.test(nodes[i + 1].nodeValue.trim())) {
+                    nodes[i + 1].nodeValue = dest.name;
+                }
+            } else if (/^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(trimmed)) {
+                node.nodeValue = containerType;
+            } else if (/^\d{10,}$/.test(trimmed)) {
+                node.nodeValue = barcode;
+            } else if (/^\d+\s*вложени[йяе]?$/i.test(trimmed)) {
+                node.nodeValue = `${attachmentsCount} вложений`;
+            } else if (/^\d+[.,]\d{3}\s*кг$/i.test(trimmed)) {
+                node.nodeValue = `${kgText} кг`;
+            }
+        }
+    }
+
+    // Запоминаем выбранную накладную при клике на карточку в списке
+    document.addEventListener("click", (e) => {
+        const card = e.target && e.target.closest ? e.target.closest("#armSavedInvoicesList > div") : null;
+        if (card && !e.target.closest("button")) {
+            const list = getInvoicesList().slice().reverse();
+            const idx = Array.from(card.parentElement.children).indexOf(card);
+            if (idx >= 0 && list[idx]) {
+                window.__armSelectedInvoiceId = list[idx].invoice_id || list[idx].id || null;
+            }
+        }
+        setTimeout(syncLabelTab, 80);
+        setTimeout(syncLabelTab, 250);
+    }, true);
+
+    setInterval(syncLabelTab, 500);
+    setTimeout(syncLabelTab, 200);
+})();
+
