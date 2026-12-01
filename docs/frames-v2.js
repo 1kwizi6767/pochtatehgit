@@ -128,7 +128,7 @@
       for (let i = 0; i < 6 && el && el !== document.body; i++, el = el.parentElement) {
         const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
         if (txt.length > 0 && txt.length < 140) {
-          if (/Создание ёмкост|Формирование ёмкост|Создание накладных для отправки|Поиск и печать документов/i.test(txt)) {
+          if (/Создание ёмкост|Формирование ёмкост|Поиск и печать документов/i.test(txt)) {
             matchedTxt = txt;
             break;
           }
@@ -140,11 +140,6 @@
         e.preventDefault();
         e.stopPropagation();
         openScreen("bag");
-      } else if (/Создание накладных для отправки/i.test(matchedTxt)) {
-        e.preventDefault();
-        e.stopPropagation();
-        state.printTab = "f23";
-        openScreen("print");
       } else if (/Поиск и печать документов/i.test(matchedTxt)) {
         e.preventDefault();
         e.stopPropagation();
@@ -422,7 +417,7 @@
             <button type="button" class="fv2-back" id="fv2BackFromPrint">← Создание накладных</button>
             <button type="button" class="fv2-btn fv2-btn-outline" id="fv2ClosePrint">Закрыть</button>
           </div>
-          <h1 class="fv2-h1">${isF23 ? "Создание накладных для отправки" : "Поиск и печать документов"}</h1>
+          <h1 class="fv2-h1">Печать документов</h1>
           <div class="fv2-tabs">
             <button type="button" class="fv2-tab ${isF23 ? "active" : ""}" id="tabF23">Накладная ф. 23а</button>
             <button type="button" class="fv2-tab ${!isF23 ? "active" : ""}" id="tabLabel">Ярлык ёмкости</button>
