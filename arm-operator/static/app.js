@@ -1004,10 +1004,37 @@ window.openNewClientFromChat = function () {
             if (n.nodeValue && n.nodeValue.trim()) textNodes.push(n);
         }
 
-        for (const node of textNodes) {
-            const val = node.nodeValue;
-            if (/Накладная\s*№\s*\S+/i.test(val)) {
-                node.nodeValue = val.replace(/Накладная\s*№\s*\S+/i, `Накладная № ${shortNum}`);
+            const attachmentsCount = items.length || placesCount;
+
+            for (let i = 0; i < textNodes.length; i++) {
+                const node = textNodes[i];
+                const val = node.nodeValue;
+                const trimmed = val.trim();
+
+                if (/Накладная\s*№/i.test(trimmed)) {
+                    node.nodeValue = `Накладная № ${shortNum}`;
+                } else if (/В\s*адрес\s*:/i.test(trimmed)) {
+                    node.nodeValue = `В адрес: ${destination}`;
+                } else if (/Составлена\s*:/i.test(trimmed)) {
+                    node.nodeValue = `Составлена: ${createdAt}`;
+                } else if (/^\d{10,}$/.test(trimmed)) {
+                    node.nodeValue = String(containerCode);
+                } else if (/^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(trimmed)) {
+                    node.nodeValue = String(containerType);
+                } else if (/^\d+$/.test(trimmed)) {
+                    const prevTrimmed = (textNodes[i - 1]?.nodeValue || "").trim();
+                    const prevPrevTrimmed = (textNodes[i - 2]?.nodeValue || "").trim();
+                    if (
+                        /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevTrimmed) ||
+                        /^(Мешок|Бандероль|Посылка|Коробка|Ёмкость)$/i.test(prevPrevTrimmed)
+                    ) {
+                        node.nodeValue = String(attachmentsCount);
+                    }
+                } else if (/^\d+[.,]\d{3}$/.test(trimmed)) {
+                    node.nodeValue = kgText;
+                } else if (/Итого\s*:/i.test(trimmed)) {
+                    node.nodeValue = `Итого: ${placesCount} мест · Масса ${kgText} кг`;
+                }
             } else if (/В\s*адрес\s*:/i.test(val)) {
                 node.nodeValue = `В адрес: ${destination}`;
             } else if (/Составлена\s*:/i.test(val)) {
