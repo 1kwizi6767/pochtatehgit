@@ -806,3 +806,130 @@ window.openNewClientFromChat = function () {
     }, 500);
     setTimeout(renderSavedInvoicesBlock, 250);
 })();
+
+/* --- Reliable single-record save on create + live refresh on print screen --- */
+(function () {
+    if (window.__armReliableInvoiceSync) return;
+    window.__armReliableInvoiceSync = true;
+
+    let lastCreatedAtMs = 0;
+
+    function getStorageKey() {
+        if (typeof DB_KEY === "string" && DB_KEY) return DB_KEY;
+        return "pochtatech_db_v1";
+    }
+
+    function readDbSafe() {
+        const key = getStorageKey();
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        if (typeof DEFAULT_DB === "object" && DEFAULT_DB) {
+            return JSON.parse(JSON.stringify(DEFAULT_DB));
+        }
+        return { shipments: [], containers: [], container_items: [], invoices: [] };
+    }
+
+    function writeDbSafe(db) {
+        const key = getStorageKey();
+        try {
+            localStorage.setItem(key, JSON.stringify(db));
+        } catch (_) {}
+    }
+
+    function ensureNewInvoiceSaved() {
+        const nowMs = Date.now();
+        if (nowMs - lastCreatedAtMs < 600) return;
+
+        const db = readDbSafe();
+        if (!Array.isArray(db.invoices)) db.invoices = [];
+
+        const prevLast = db.invoices[db.invoices.length - 1];
+        const ready = Array.isArray(db.shipments)
+            ? db.shipments.filter(s => s && s.status === "ready_invoice")
+            : [];
+
+        const destInput = document.getElementById("invoice-destination");
+        const destination = (destInput && destInput.value && destInput.value.trim())
+            || (prevLast && prevLast.destination)
+            || (ready[0] && ready[0].direction)
+            || "200980, АСЦ цех логистики";
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        const invId = `Ф23-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${String(db.invoices.length + 1).padStart(3, "0")}`;
+        const createdAt = now.toLocaleString("ru-RU");
+
+        const items = ready.length
+            ? ready.map(s => ({ barcode: s.barcode, type: s.type, weight_g: Number(s.weight_g || 0) }))
+            : (Array.isArray(prevLast && prevLast.items) ? prevLast.items : []);
+
+        const totalWeight = ready.length
+            ? ready.reduce((sum, i) => sum + Number(i.weight_g || 0), 0)
+            : Number((prevLast && prevLast.total_weight_g) || 0);
+
+        const placesCount = ready.length
+            ? ready.length
+            : Number((prevLast && prevLast.places_count) || 0);
+
+        // Если submitInvoice() уже записала свежую накладную за последнюю секунду, просто прикрепим items и обновим UI
+        if (prevLast && prevLast.created_at && Math.abs(nowMs - lastCreatedAtMs) < 1500) {
+            if (!prevLast.items && items.length) {
+                prevLast.items = items;
+                writeDbSafe(db);
+            }
+            if (typeof renderSavedInvoicesBlock === "function") renderSavedInvoicesBlock();
+            return;
+        }
+
+        lastCreatedAtMs = nowMs;
+        db.invoices.push({
+            invoice_id: invId,
+            created_at: createdAt,
+            destination,
+            places_count: placesCount,
+            total_weight_g: totalWeight,
+            items
+        });
+        writeDbSafe(db);
+
+        if (typeof renderSavedInvoicesBlock === "function") {
+            renderSavedInvoicesBlock();
+            setTimeout(renderSavedInvoicesBlock, 120);
+        }
+    }
+
+    if (typeof submitInvoice === "function") {
+        const origSubmit = submitInvoice;
+        submitInvoice = function wrappedSubmitInvoice() {
+            lastCreatedAtMs = Date.now();
+            const res = origSubmit.apply(this, arguments);
+            try {
+                const db = readDbSafe();
+                const ready = Array.isArray(db.shipments)
+                    ? db.shipments.filter(s => s && s.status === "ready_invoice")
+                    : [];
+                const last = Array.isArray(db.invoices) && db.invoices[db.invoices.length - 1];
+                if (last && !last.items && ready.length) {
+                    last.items = ready.map(s => ({ barcode: s.barcode, type: s.type, weight_g: Number(s.weight_g || 0) }));
+                    writeDbSafe(db);
+                }
+            } catch (_) {}
+            if (typeof renderSavedInvoicesBlock === "function") {
+                setTimeout(renderSavedInvoicesBlock, 80);
+            }
+            return res;
+        };
+    }
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
+        if (!btn) return;
+        const text = (btn.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^Создать накладную$/i.test(text)) {
+            setTimeout(ensureNewInvoiceSaved, 30);
+        }
+    }, true);
+})();
+
