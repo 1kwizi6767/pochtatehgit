@@ -235,3 +235,17 @@
   display: flex;
   gap: 8px;
 }
+
+
+/* Подсветка кликабельных пунктов меню в Исходящей почте */
+.fv2-active-item {
+  cursor: pointer !important;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.fv2-active-item:hover {
+  background-color: #eef4ff !important;
+}
+.fv2-active-item:active {
+  transform: scale(0.99);
+}

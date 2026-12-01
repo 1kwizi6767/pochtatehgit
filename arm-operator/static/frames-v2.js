@@ -66,6 +66,23 @@
     return { cls: "warn", text: "Дополнить данные" };
   }
 
+
+  function markActiveMenuItems() {
+    const matcher = /Создание ёмкост|Формирование ёмкост|Создание накладных для отправки|Поиск и печать документов/i;
+    document.querySelectorAll("li, a, button, div").forEach((el) => {
+      if (el.closest("#fv2Overlay, #fv2ReprintModal")) return;
+      if (el.children.length > 4) return;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.length > 0 && txt.length < 140 && matcher.test(txt)) {
+        // Помечаем именно строку пункта меню, а не всю колонку
+        const row = el.closest("li, a, button, .menu-item, .operation-item, .card-item") || el;
+        if ((row.textContent || "").trim().length < 160) {
+          row.classList.add("fv2-active-item");
+        }
+      }
+    });
+  }
+
   function ensureRoot() {
     if (document.getElementById("fv2Overlay")) return;
     const overlay = document.createElement("div");
@@ -77,6 +94,8 @@
     modal.id = "fv2ReprintModal";
     modal.className = "fv2-modal-bg";
     document.body.appendChild(modal);
+    markActiveMenuItems();
+    setTimeout(markActiveMenuItems, 500);
 
     // Перехват кликов по пунктам меню в «Исходящей почте»
     document.addEventListener("click", (e) => {
