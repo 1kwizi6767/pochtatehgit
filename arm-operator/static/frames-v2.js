@@ -422,7 +422,7 @@
             <button type="button" class="fv2-back" id="fv2BackFromPrint">← Создание накладных</button>
             <button type="button" class="fv2-btn fv2-btn-outline" id="fv2ClosePrint">Закрыть</button>
           </div>
-          <h1 class="fv2-h1">Печать документов</h1>
+          <h1 class="fv2-h1">${isF23 ? "Создание накладных для отправки" : "Поиск и печать документов"}</h1>
           <div class="fv2-tabs">
             <button type="button" class="fv2-tab ${isF23 ? "active" : ""}" id="tabF23">Накладная ф. 23а</button>
             <button type="button" class="fv2-tab ${!isF23 ? "active" : ""}" id="tabLabel">Ярлык ёмкости</button>
