@@ -512,7 +512,16 @@
       </div>
     `;
 
-    document.getElementById("fv2BackFromPrint").onclick = () => openScreen("bag");
+        const backFromPrint = document.getElementById("fv2BackFromPrint");
+    if (backFromPrint) {
+      backFromPrint.onclick = () => {
+        closeAll();
+        const menuRow = Array.from(document.querySelectorAll(".fv2-active-item")).find(
+          (el) => el.offsetParent !== null && (el.textContent || "").includes("Создание накладных для отправки")
+        );
+        if (menuRow) menuRow.click();
+      };
+    }
     document.getElementById("fv2ClosePrint").onclick = closeAll;
     document.getElementById("tabF23").onclick = () => { state.printTab = "f23"; renderPrintScreen(); };
     document.getElementById("tabLabel").onclick = () => { state.printTab = "label"; renderPrintScreen(); };
