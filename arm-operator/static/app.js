@@ -1255,10 +1255,13 @@ window.openNewClientFromChat = function () {
 
 /* --- Real print status tracking & Reprint button in saved invoices list --- */
 (function () {
-    if (window.__armPrintStatusAndReprintV3) return;
-    window.__armPrintStatusAndReprintV3 = true;
+    if (window.__armPrintStatusAndReprintV4) return;
+    window.__armPrintStatusAndReprintV4 = true;
 
     let allowNativeReprintModal = false;
+    let isMountingReprint = false;
+    let observedListEl = null;
+    let listObserver = null;
 
     function getDbKey() {
         return (typeof DB_KEY === "string" && DB_KEY) ? DB_KEY : "pochtatech_db_v1";
@@ -1415,37 +1418,55 @@ window.openNewClientFromChat = function () {
     }
 
     function mountReprintButtons() {
+        if (isMountingReprint) return;
         const listEl = document.getElementById("armSavedInvoicesList");
         if (!listEl) return;
 
-        const db = readDb();
-        const reversed = (Array.isArray(db.invoices) ? db.invoices : []).slice().reverse();
-        const cards = Array.from(listEl.children);
+        ensureListObserver(listEl);
 
-        cards.forEach((card, idx) => {
-            const inv = reversed[idx];
-            if (!inv) return;
+        isMountingReprint = true;
+        try {
+            const db = readDb();
+            const reversed = (Array.isArray(db.invoices) ? db.invoices : []).slice().reverse();
+            const cards = Array.from(listEl.children);
 
-            if (!card.querySelector(".arm-reprint-btn")) {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "arm-reprint-btn";
-                btn.textContent = "Повторная печать";
-                btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
-                btn.addEventListener("click", (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openReprintModalForInvoice(inv);
-                });
+            cards.forEach((card, idx) => {
+                const inv = reversed[idx];
+                if (!inv) return;
 
-                const existingActionBtn = card.querySelector("button");
-                if (existingActionBtn && existingActionBtn.parentElement) {
-                    existingActionBtn.parentElement.appendChild(btn);
-                } else {
-                    card.appendChild(btn);
+                if (!card.querySelector(".arm-reprint-btn")) {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "arm-reprint-btn";
+                    btn.textContent = "Повторная печать";
+                    btn.style.cssText = "margin-top:6px;margin-left:6px;padding:6px 10px;cursor:pointer;border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:500;";
+                    btn.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openReprintModalForInvoice(inv);
+                    });
+
+                    const existingActionBtn = card.querySelector("button");
+                    if (existingActionBtn && existingActionBtn.parentElement) {
+                        existingActionBtn.parentElement.appendChild(btn);
+                    } else {
+                        card.appendChild(btn);
+                    }
                 }
-            }
+            });
+        } finally {
+            isMountingReprint = false;
+        }
+    }
+
+    function ensureListObserver(listEl) {
+        if (observedListEl === listEl && listObserver) return;
+        if (listObserver) listObserver.disconnect();
+        observedListEl = listEl;
+        listObserver = new MutationObserver(() => {
+            if (!isMountingReprint) mountReprintButtons();
         });
+        listObserver.observe(listEl, { childList: true });
     }
 
     document.addEventListener("click", (e) => {
@@ -1453,7 +1474,6 @@ window.openNewClientFromChat = function () {
         if (btn) {
             const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
 
-            // 1. Обычная кнопка «Печать» — без модалки, просто отмечаем и пишем «Накладная распечатана»
             if (/^Печать$/i.test(label) && !btn.closest("#fv2ReprintModal")) {
                 if (!allowNativeReprintModal) {
                     e.preventDefault();
@@ -1467,7 +1487,6 @@ window.openNewClientFromChat = function () {
                 }
             }
 
-            // 2. Кнопка «Напечатать повторно» внутри модалки повторной печати
             if (/^Напечатать\s+повторно$/i.test(label)) {
                 setTimeout(() => {
                     const inv = markInvoicePrinted(window.__armSelectedInvoiceId || null);
@@ -1479,17 +1498,17 @@ window.openNewClientFromChat = function () {
         setTimeout(() => {
             syncPrintStatusUI();
             mountReprintButtons();
-        }, 100);
+        }, 50);
     }, true);
 
     setInterval(() => {
         syncPrintStatusUI();
         mountReprintButtons();
-    }, 350);
+    }, 500);
 
     setTimeout(() => {
         syncPrintStatusUI();
         mountReprintButtons();
-    }, 150);
+    }, 100);
 })();
 
