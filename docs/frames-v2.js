@@ -175,10 +175,12 @@
 
   function renderBagScreen() {
     const ov = document.getElementById("fv2Overlay");
-    const totalWeight = state.shipments.reduce((s, x) => s + Number(x.weight || 0), 0);
-    const okCount = state.shipments.filter(s => s.status === "ok").length;
-    const warnCount = state.shipments.filter(s => s.status === "warn").length;
-    const errCount = state.shipments.filter(s => s.status === "err").length;
+    state.shipments.forEach(s => { if (s.bagId === undefined) s.bagId = state.bags[0].id; });
+    const activeShipments = state.shipments.filter(s => s.bagId === activeBag.id);
+    const totalWeight = activeShipments.reduce((s, x) => s + Number(x.weight || 0), 0);
+    const okCount = activeShipments.filter(s => s.status === "ok").length;
+    const warnCount = activeShipments.filter(s => s.status === "warn").length;
+    const errCount = activeShipments.filter(s => s.status === "err").length;
     const activeBag = state.bags.find(b => b.id === state.activeBagId) || state.bags[0];
     const pct = Math.min(100, Math.round((totalWeight / activeBag.maxWeight) * 100));
 
@@ -196,19 +198,24 @@
               <input id="fv2ScanShpi" class="fv2-input" placeholder="Отсканируйте ШИ" />
               <button type="button" class="fv2-btn fv2-btn-soft" id="fv2AddShpiBtn">Добавить</button>
             </div>
-            ${state.bags.map(b => `
-              <div class="fv2-bag-item ${b.id === activeBag.id ? "" : "inactive"}" data-bag-id="${b.id}">
+            ${state.bags.map(b => {
+              const bItems = state.shipments.filter(s => s.bagId === b.id);
+              const bWeight = bItems.reduce((sum, x) => sum + Number(x.weight || 0), 0);
+              const bPct = Math.min(100, Math.round((bWeight / b.maxWeight) * 100));
+              return `
+              <div class="fv2-bag-item ${b.id === activeBag.id ? "" : "inactive"}" data-bag-id="${b.id}" style="cursor:pointer">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
                   <strong style="font-size:16px">${b.title}</strong>
                   <span class="fv2-pill-new">${b.status}</span>
                 </div>
                 <div style="font-size:12px;color:#475569;line-height:1.5">
-                  ${b.contentType}<br>Вложений: ${state.shipments.length}<br>${b.direction}
+                  ${b.contentType}<br>Вложений: ${bItems.length}<br>${b.direction}
                 </div>
-                <div class="fv2-progress"><div style="width:${pct}%"></div></div>
-                <div style="font-size:12px;color:#64748B">${totalWeight.toLocaleString("ru-RU")} г из ${b.maxWeight.toLocaleString("ru-RU")} г</div>
+                <div class="fv2-progress"><div style="width:${bPct}%"></div></div>
+                <div style="font-size:12px;color:#64748B">${bWeight.toLocaleString("ru-RU")} г из ${b.maxWeight.toLocaleString("ru-RU")} г</div>
               </div>
-            `).join("")}
+            `;
+            }).join("")}
             <div style="margin-top:24px;display:flex;flex-direction:column;gap:10px">
               <button type="button" class="fv2-btn fv2-btn-soft" id="fv2AddBagBtn">+ Добавить ещё ёмкость</button>
               <button type="button" class="fv2-btn fv2-btn-primary" id="fv2SubmitBagsBtn">Сформировать ёмкости</button>
@@ -218,7 +225,7 @@
           <div class="fv2-card">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <h2 style="margin:0;font-size:20px;font-weight:800">Вложения в ёмкости</h2>
-              <span class="fv2-pill-new" style="font-size:13px">${state.shipments.length}</span>
+              <span class="fv2-pill-new" style="font-size:13px">${activeShipments.length}</span>
             </div>
             <div style="font-size:13px;color:#64748B;margin:6px 0 14px">
               ${okCount} заполнено · ${warnCount} дополнить · ${errCount} без обязательных
@@ -227,7 +234,7 @@
               <div>ШИ</div><div>Вид</div><div>Вес, г</div><div>Данные</div>
             </div>
             <div id="fv2ShipmentsBody">
-              ${state.shipments.map(s => {
+              ${activeShipments.map(s => {
                 const b = badgeInfo(s.status);
                 const isAct = s.shpi === state.activeShipmentShpi;
                 return `
@@ -292,7 +299,7 @@
     document.getElementById("fv2AddShpiBtn").onclick = () => {
       const inp = document.getElementById("fv2ScanShpi");
       const code = (inp.value || "").trim() || ("1110241116" + Math.floor(7700 + Math.random() * 2000));
-      state.shipments.unshift({
+      state.shipments.unshift({ bagId: activeBag.id,
         shpi: code, type: "Посылка", weight: 480, status: "warn",
         senderName: "Соколова Анна Викторовна", senderCity: "Иркутск", senderIndex: "664003", senderAddr: "ул. Лесная, д. 12",
         recName: "Морозов Илья Сергеевич", recPhone: "", recCity: "Новосибирск", delivery: "Выдача в отделении", pvzIndex: "630004", pvz: "ОПС 630004"
@@ -324,8 +331,17 @@
         }
       };
     });
+  
+    ov.querySelectorAll(".fv2-bag-item").forEach((el) => {
+      el.addEventListener("click", () => {
+        const found = state.bags.find(b => String(b.id) === String(el.dataset.bagId));
+        if (found) {
+          state.activeBagId = found.id;
+          renderBagScreen();
+        }
+      });
+    });
   }
-
   function renderParcelScreen() {
     const ov = document.getElementById("fv2Overlay");
     const s = state.shipments.find(x => x.shpi === state.activeShipmentShpi) || state.shipments[0];
