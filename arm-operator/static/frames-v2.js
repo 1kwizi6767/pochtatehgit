@@ -68,17 +68,32 @@
 
 
   function markActiveMenuItems() {
-    const matcher = /Создание ёмкост|Формирование ёмкост|Создание накладных для отправки|Поиск и печать документов/i;
-    document.querySelectorAll("li, a, button, div").forEach((el) => {
+    const titles = [
+      "Создание ёмкостей",
+      "Создание накладных для отправки",
+      "Поиск и печать документов"
+    ];
+    document.querySelectorAll("div, span, a, p, h3, h4, li, button").forEach((el) => {
       if (el.closest("#fv2Overlay, #fv2ReprintModal")) return;
-      if (el.children.length > 4) return;
+      if (el.children.length > 0) return;
       const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (txt.length > 0 && txt.length < 140 && matcher.test(txt)) {
-        // Помечаем именно строку пункта меню, а не всю колонку
-        const row = el.closest("li, a, button, .menu-item, .operation-item, .card-item") || el;
-        if ((row.textContent || "").trim().length < 160) {
-          row.classList.add("fv2-active-item");
+      if (!titles.includes(txt)) return;
+
+      // Проверяем, что пункт находится в карточке «Исходящая почта»
+      let box = el.parentElement;
+      let inOutgoing = false;
+      for (let i = 0; i < 6 && box && box !== document.body; i++, box = box.parentElement) {
+        if ((box.textContent || "").includes("Исходящая почта")) {
+          inOutgoing = true;
+          break;
         }
+      }
+      if (!inOutgoing) return;
+
+      el.classList.add("fv2-active-title");
+      const row = el.closest("li, a, button, .operation-item, .menu-item, .card-item") || el.parentElement;
+      if (row && (row.textContent || "").trim().length < 180) {
+        row.classList.add("fv2-active-item");
       }
     });
   }
@@ -96,6 +111,7 @@
     document.body.appendChild(modal);
     markActiveMenuItems();
     setTimeout(markActiveMenuItems, 500);
+    setTimeout(markActiveMenuItems, 1500);
 
     // Перехват кликов по пунктам меню в «Исходящей почте»
     document.addEventListener("click", (e) => {

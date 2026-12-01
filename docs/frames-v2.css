@@ -236,16 +236,18 @@
   gap: 8px;
 }
 
-
-/* Подсветка кликабельных пунктов меню в Исходящей почте */
+/* Единая подсветка рабочих пунктов в Исходящей почте */
 .fv2-active-item {
   cursor: pointer !important;
-  border-radius: 10px;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
 }
 .fv2-active-item:hover {
   background-color: #eef4ff !important;
 }
-.fv2-active-item:active {
-  transform: scale(0.99);
+.fv2-active-item:hover .fv2-active-title,
+.fv2-active-title:hover {
+  color: #0055a6 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
 }
