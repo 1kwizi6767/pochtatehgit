@@ -67,6 +67,15 @@
   }
 
 
+  function isInOutgoingCard(el) {
+    let box = el;
+    for (let i = 0; i < 6 && box && box !== document.body; i++, box = box.parentElement) {
+      const t = box.textContent || "";
+      if (t.includes("Исходящая почта") && !t.includes("Входящая почта")) return true;
+    }
+    return false;
+  }
+
   function markActiveMenuItems() {
     const titles = [
       "Создание ёмкостей",
@@ -78,17 +87,7 @@
       if (el.children.length > 0) return;
       const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (!titles.includes(txt)) return;
-
-      // Проверяем, что пункт находится в карточке «Исходящая почта»
-      let box = el.parentElement;
-      let inOutgoing = false;
-      for (let i = 0; i < 6 && box && box !== document.body; i++, box = box.parentElement) {
-        if ((box.textContent || "").includes("Исходящая почта")) {
-          inOutgoing = true;
-          break;
-        }
-      }
-      if (!inOutgoing) return;
+      if (!isInOutgoingCard(el)) return;
 
       el.classList.add("fv2-active-title");
       const row = el.closest("li, a, button, .operation-item, .menu-item, .card-item") || el.parentElement;
@@ -98,9 +97,8 @@
     });
   }
 
-
   function startMenuObserver() {
-    startMenuObserver();
+    markActiveMenuItems();
     const obs = new MutationObserver(() => markActiveMenuItems());
     obs.observe(document.body, { childList: true, subtree: true });
   }
@@ -116,25 +114,37 @@
     modal.id = "fv2ReprintModal";
     modal.className = "fv2-modal-bg";
     document.body.appendChild(modal);
-    markActiveMenuItems();
-    setTimeout(markActiveMenuItems, 500);
-    setTimeout(markActiveMenuItems, 1500);
 
-    // Перехват кликов по пунктам меню в «Исходящей почте»
+    startMenuObserver();
+
     document.addEventListener("click", (e) => {
       if (e.target.closest("#fv2Overlay, #fv2ReprintModal")) return;
+
+      // 1. Кнопка «Создать накладную» внутри экрана создания накладных -> Печать (ф. 23а)
+      const btn = e.target.closest("button, a");
+      if (btn && /^Создать накладную$/i.test((btn.textContent || "").replace(/\s+/g, " ").trim())) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.printTab = "f23";
+        openScreen("print");
+        return;
+      }
+
+      // 2. Пункты меню в «Исходящей почте» (НЕ трогаем «Создание накладных для отправки»)
       let el = e.target;
       let matchedTxt = "";
+      let matchedEl = null;
       for (let i = 0; i < 6 && el && el !== document.body; i++, el = el.parentElement) {
         const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
         if (txt.length > 0 && txt.length < 140) {
           if (/Создание ёмкост|Формирование ёмкост|Поиск и печать документов/i.test(txt)) {
             matchedTxt = txt;
+            matchedEl = el;
             break;
           }
         }
       }
-      if (!matchedTxt) return;
+      if (!matchedTxt || !isInOutgoingCard(matchedEl)) return;
 
       if (/Создание ёмкост|Формирование ёмкост/i.test(matchedTxt)) {
         e.preventDefault();
@@ -325,7 +335,7 @@
       <div class="fv2-wrap">
         <div class="fv2-card">
           <button type="button" class="fv2-back" id="fv2BackToBag">← К созданию ёмкости</button>
-          <h1 class="fv2-h1">Карточка отправления</h1>
+          <h1 class="fv2-h1">Печать документов</h1>
           <p class="fv2-sub">ШИ ${s.shpi} · Ёмкость № ${state.activeBagId}</p>
           <div class="fv2-divider"></div>
 
